@@ -417,16 +417,22 @@ function createReplayScene(
       });
     }
   });
+  // Not clampToGround: draped lines are built in a Cesium worker that
+  // fetches Assets/approximateTerrainHeights.json, and when the server
+  // refuses that request the whole scene stops with a render error. Ground
+  // samples are already at the measured surface; depthFailMaterial keeps the
+  // line visible where the 3D tiles cover it.
   for (const run of runs) {
     if (run.positions.length < 2) continue;
+    const material = Cesium.Color.fromCssColorString(
+      run.onGround ? COLORS.trailGround : COLORS.route,
+    ).withAlpha(run.onGround ? 0.6 : 0.35);
     viewer.entities.add({
       polyline: {
         positions: run.positions,
         width: run.onGround ? 3 : 2,
-        clampToGround: run.onGround,
-        material: Cesium.Color.fromCssColorString(
-          run.onGround ? COLORS.trailGround : COLORS.route,
-        ).withAlpha(run.onGround ? 0.6 : 0.35),
+        material,
+        depthFailMaterial: run.onGround ? material : undefined,
       },
     });
   }
@@ -445,18 +451,19 @@ function createReplayScene(
     const from = positions[i];
     const to = positions[i + 1];
     if (Cesium.Cartesian3.distance(from, to) >= GAP_TURN_MIN_DISTANCE_M) {
+      const material = new Cesium.PolylineDashMaterialProperty({
+        color: Cesium.Color.fromCssColorString(
+          gpsLost ? COLORS.gapGpsLost : COLORS.gapNoData,
+        ).withAlpha(0.6),
+        dashLength: 12,
+      });
       viewer.entities.add({
         polyline: {
           positions: [from, to],
           width: 2,
-          clampToGround: onGround,
-          arcType: onGround ? Cesium.ArcType.GEODESIC : Cesium.ArcType.NONE,
-          material: new Cesium.PolylineDashMaterialProperty({
-            color: Cesium.Color.fromCssColorString(
-              gpsLost ? COLORS.gapGpsLost : COLORS.gapNoData,
-            ).withAlpha(0.6),
-            dashLength: 12,
-          }),
+          arcType: Cesium.ArcType.NONE,
+          material,
+          depthFailMaterial: onGround ? material : undefined,
         },
       });
     }
