@@ -269,6 +269,9 @@ const FLY_TO_RANGE_M = 2_500;
 
 /** Drawn width of the runway line, pixels. */
 const RUNWAY_WIDTH_PX = 8;
+/** Lines on the aerodrome surface sit this far above it, so the 3D tiles do
+ * not swallow them. */
+const SURFACE_LIFT_M = 0.3;
 
 const feet = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
@@ -617,8 +620,26 @@ function createAircraftScene(
     airfieldEntities = [];
     if (!layout) return;
 
-    const toDegrees = (points: Array<{ lat: number; lng: number }>) =>
-      Cesium.Cartesian3.fromDegreesArray(points.flatMap((p) => [p.lng, p.lat]));
+    // On the measured aerodrome surface, not clampToGround: draped lines are
+    // built in a Cesium worker that fetches
+    // Assets/approximateTerrainHeights.json, and when the server refuses that
+    // request the whole scene stops with a render error. Hidden until the
+    // surface is measured.
+    const toDegrees = (points: Array<{ lat: number; lng: number }>) => {
+      let builtFor: number | null = null;
+      let positions: CesiumModule.Cartesian3[] = [];
+      return new Cesium.CallbackProperty(() => {
+        const groundM = groundModel.aerodromeGroundM;
+        if (groundM === null || groundM === undefined) return [];
+        if (builtFor !== groundM) {
+          builtFor = groundM;
+          positions = Cesium.Cartesian3.fromDegreesArrayHeights(
+            points.flatMap((p) => [p.lng, p.lat, groundM + SURFACE_LIFT_M]),
+          );
+        }
+        return positions;
+      }, false);
+    };
 
     const thresholds = layout.runwayThresholds;
     if (thresholds.length >= 2) {
@@ -628,8 +649,9 @@ function createAircraftScene(
           polyline: {
             positions: toDegrees(thresholds.map((t) => t.threshold)),
             width: RUNWAY_WIDTH_PX,
-            clampToGround: true,
             material:
+              Cesium.Color.fromCssColorString("#e5e7eb").withAlpha(0.85),
+            depthFailMaterial:
               Cesium.Color.fromCssColorString("#e5e7eb").withAlpha(0.85),
           },
         }),
@@ -666,8 +688,11 @@ function createAircraftScene(
           polyline: {
             positions: toDegrees(layout.circuitPattern),
             width: 2,
-            clampToGround: true,
             material: new Cesium.PolylineDashMaterialProperty({
+              color: Cesium.Color.fromCssColorString("#38bdf8"),
+              dashLength: 16,
+            }),
+            depthFailMaterial: new Cesium.PolylineDashMaterialProperty({
               color: Cesium.Color.fromCssColorString("#38bdf8"),
               dashLength: 16,
             }),
@@ -755,15 +780,19 @@ function createAircraftScene(
     reason: keyof typeof GAP_COLORS,
     onGround: boolean,
   ) {
+    // Not clampToGround (see SURFACE_LIFT_M): both ends are on the ground
+    // model already when on the ground.
+    const material = new Cesium.PolylineDashMaterialProperty({
+      color: Cesium.Color.fromCssColorString(GAP_COLORS[reason]).withAlpha(0.8),
+      dashLength: DASH_LENGTH_PX,
+    });
     return viewer.entities.add({
       polyline: {
         positions: [from, to],
         width: 3,
-        clampToGround: onGround,
-        material: new Cesium.PolylineDashMaterialProperty({
-          color: Cesium.Color.fromCssColorString(GAP_COLORS[reason]).withAlpha(0.8),
-          dashLength: DASH_LENGTH_PX,
-        }),
+        arcType: Cesium.ArcType.NONE,
+        material,
+        depthFailMaterial: onGround ? material : undefined,
       },
     });
   }
@@ -837,13 +866,20 @@ function createAircraftScene(
             ),
           ),
           width: 6,
-          // Taxiing: drawn on the actual surface (runway, apron) rather than
-          // at GPS height, which is meters off near the ground.
-          clampToGround: runOnGround,
+          // Taxiing: toHeight puts it on the measured surface (runway,
+          // apron) rather than at GPS height, which is meters off near the
+          // ground. Not clampToGround (see SURFACE_LIFT_M); depthFailMaterial
+          // shows it where the 3D tiles cover it.
           material: new Cesium.PolylineGlowMaterialProperty({
             glowPower: 0.2,
             color: trailSegmentColor(id, runColor),
           }),
+          depthFailMaterial: runOnGround
+            ? new Cesium.PolylineGlowMaterialProperty({
+                glowPower: 0.2,
+                color: trailSegmentColor(id, runColor),
+              })
+            : undefined,
         },
       });
       trailOwners.set(entity, id);
