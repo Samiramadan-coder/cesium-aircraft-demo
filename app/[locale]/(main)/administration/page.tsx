@@ -3,10 +3,10 @@ import { api } from "@/lib/api/client";
 import type { StaffMember } from "@/types/user";
 import { navPageMetadata } from "@/lib/page-metadata";
 import { loadStaffSearchParams } from "@/lib/search-params/staff";
-import Header from "@/components/adminstration/staff/header";
-import DataPreview from "@/components/adminstration/staff/data-preview";
+import Header from "@/components/administration/staff/header";
+import DataPreview from "@/components/administration/staff/data-preview";
 
-export const generateMetadata = navPageMetadata("adminstration");
+export const generateMetadata = navPageMetadata("administration");
 
 export default async function Page({
   searchParams,

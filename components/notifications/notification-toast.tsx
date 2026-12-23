@@ -5,7 +5,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { Toaster, toast } from "sonner";
 import { cn } from "cn";
 
-import { SEVERITY_ICON } from "@/components/notifications/notifications-menu";
+import {
+  SEVERITY_ICON,
+  useNotificationMessage,
+} from "@/components/notifications/notifications-menu";
 import { playNotificationSound } from "@/components/notifications/notification-sound";
 import { useRouter } from "@/i18n/navigation";
 import { getDirection } from "@/i18n/routing";
@@ -41,6 +44,7 @@ function NotificationToast({
   item: AppNotification;
 }) {
   const t = useTranslations("Header");
+  const message = useNotificationMessage();
   const router = useRouter();
   const { Icon, className } =
     SEVERITY_ICON[item.severity] ?? SEVERITY_ICON.warning;
@@ -55,7 +59,7 @@ function NotificationToast({
     >
       <Icon className={cn("mt-0.5 size-5 shrink-0", className)} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{item.message}</p>
+        <p className="text-sm font-medium">{message(item)}</p>
         {item.aircraftId && (
           <button
             type="button"

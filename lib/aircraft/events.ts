@@ -7,6 +7,7 @@ const WARNING_STATUSES = new Set([
   "nearBoundary",
   "nearCeiling",
   "atzAltitudeWarning",
+  "gpsFixLost",
 ]);
 const VIOLATION_STATUSES = new Set(["ceilingExceeded", "outsideZone"]);
 

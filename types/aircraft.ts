@@ -33,8 +33,15 @@ export type AircraftDetails = {
   engineOn?: boolean;
   /** e.g. "Teltonika FMC650" */
   trackerModel?: string | null;
+  /**
+   * Tracker wired to aircraft power (no battery to show) and its supply
+   * voltage; null when unknown.
+   */
+  trackerPower?: { external: boolean; voltage: number | null } | null;
   /** The flight in progress or last flown, e.g. "fl-0143". */
   flightId?: string | null;
+  /** The tracker reports without a GPS fix; the last good position is shown. */
+  gpsLost?: boolean;
 };
 
 /** A past position of an aircraft, for drawing its route. */
@@ -43,6 +50,8 @@ export type AircraftTrailPoint = {
   lng: number;
   /** Feet, same reference as `AircraftPosition.altitude` */
   altitude: number;
+  /** More than 10 s since the previous point: the line breaks here. */
+  afterGap?: boolean;
   /** Unix epoch, milliseconds */
   timestamp: number;
   /** Tracking status at that point, colors the route; null if unknown. */
@@ -127,6 +136,8 @@ export type AircraftUpdate = Omit<AircraftPosition, "timestamp"> & {
   pitch?: number;
   /** Degrees, right wing down positive; derived from the turn rate when omitted. */
   roll?: number;
+  /** More than 10 s since the previous fix: not joined to it. */
+  afterGap?: boolean;
 };
 
 export type FlightZone = {

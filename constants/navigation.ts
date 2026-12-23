@@ -24,7 +24,7 @@ export type NavItem = {
     | "engineHours"
     | "aircrafts"
     | "pilots"
-    | "adminstration";
+    | "administration";
   href: string;
   icon: LucideIcon;
   /** Hidden from users without it; the page also guards itself. */
@@ -49,8 +49,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "aircrafts", href: "/aircrafts", icon: Plane },
       { key: "pilots", href: "/pilots", icon: IdCard },
       {
-        key: "adminstration",
-        href: "/adminstration",
+        key: "administration",
+        href: "/administration",
         icon: Users,
         permission: "manageUsers",
       },

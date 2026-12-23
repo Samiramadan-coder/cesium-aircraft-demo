@@ -12,6 +12,8 @@ export type TrackedAircraft = {
   nameAr: string | null;
   type: string;
   photoUrl: string | null;
+  /** model = .glb for the 3D viewer, image = photo, null = no photo. */
+  photoType?: "model" | "image" | null;
   pilotId: string | null;
   color: string;
   serviceIntervalHours: number;
@@ -72,6 +74,11 @@ export type TrackedPosition = {
   flightId: string | null;
   flightState: string | null;
   pilotId: string | null;
+  /**
+   * More than 10 s since the previous point: don't join the line across.
+   * (Fixes without a real GPS fix are filtered out by the backend.)
+   */
+  afterGap?: boolean;
 };
 
 export type TrackedZone = {
@@ -124,6 +131,8 @@ export type TrailPoint = {
   groundSpeedKt: number;
   /** Tracking status at that point; sometimes null. */
   status: string | null;
+  /** More than 10 s since the previous point: don't join the line across. */
+  afterGap?: boolean;
 };
 
 /** One entry of `GET /v1/tracking/live/timeline` (filter: `?aircraftId=`). */

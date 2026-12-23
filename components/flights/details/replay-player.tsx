@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pause, Play, PlaneLanding, PlaneTakeoff, RotateCcw } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import type { FlightZone } from "@/types/aircraft";
-import type { FlightAlert, ReplayPoint } from "@/types/flights";
+import type { AirfieldLayout, FlightZone } from "@/types/aircraft";
+import type { FlightAlert, ReplayGap, ReplayPoint } from "@/types/flights";
 import dynamic from "next/dynamic";
-import type { ReplayCamera, ReplayMapApi } from "./replay-map";
+import type { ReplayCamera, ReplayMapApi, ReplayMapLabels } from "./replay-map";
 import TelemetryCharts from "./telemetry-charts";
+import FlightHud from "./flight-hud";
+import FlightPhaseBadge from "./flight-phase-badge";
+import { flightPhases, pointIndexAt } from "@/lib/flights/phase";
 
 // Cesium needs window/WebGL, so the map is loaded in the browser only.
 const ReplayMap = dynamic(() => import("./replay-map"), { ssr: false });
@@ -73,9 +76,21 @@ export default function ReplayPlayer({
   landingTime,
   ceilingFt,
   googleMapsApiKey,
+  airfield,
+  modelUrl,
+  callsign,
+  gaps = [],
 }: {
+  /** Periods without fixes (API `gaps`). */
+  gaps?: ReplayGap[];
   points: ReplayPoint[];
   zones: FlightZone[];
+  /** Home aerodrome, for the height correction; null if unavailable. */
+  airfield: AirfieldLayout | null;
+  /** The aircraft's own 3D model; the default one when undefined. */
+  modelUrl?: string;
+  /** Shown on the aircraft, e.g. "A6-EFA". */
+  callsign: string;
   alerts: FlightAlert[];
   takeoffTime: number | null;
   landingTime: number | null;
@@ -95,6 +110,27 @@ export default function ReplayPlayer({
   const [speed, setSpeed] = useState<number>(5);
   const [camera, setCamera] = useState<ReplayCamera>("follow");
   const [time, setTime] = useState(start);
+  const phases = useMemo(
+    () => flightPhases(points, takeoffTime, landingTime),
+    [points, takeoffTime, landingTime],
+  );
+  const format = useFormatter();
+  const mapLabels = useMemo<ReplayMapLabels>(
+    () => ({
+      gpsLost: t("gpsLost"),
+      noData: t("noData"),
+      loading: t("loadingMap"),
+      gapDuration: (seconds) =>
+        seconds < 90
+          ? format.number(seconds, { style: "unit", unit: "second", unitDisplay: "short" })
+          : format.number(Math.round(seconds / 60), {
+              style: "unit",
+              unit: "minute",
+              unitDisplay: "short",
+            }),
+    }),
+    [t, format],
+  );
 
   const onEnded = useCallback(() => setPlaying(false), []);
   const onError = useCallback(() => setMapFailed(true), []);
@@ -133,7 +169,7 @@ export default function ReplayPlayer({
 
   return (
     <div className="space-y-4">
-      <div className="relative h-105 overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+      <div className="relative h-[max(26rem,min(70vh,46rem))] overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         {mapFailed ? (
           <p className="flex h-full items-center justify-center text-sm text-foreground-2">
             {t("mapUnavailable")}
@@ -142,6 +178,13 @@ export default function ReplayPlayer({
           <ReplayMap
             points={points}
             zones={zones}
+            airfield={airfield}
+            modelUrl={modelUrl}
+            callsign={callsign}
+            takeoffTime={takeoffTime}
+            landingTime={landingTime}
+            gaps={gaps}
+            labels={mapLabels}
             googleMapsApiKey={googleMapsApiKey}
             playing={playing}
             speed={speed}
@@ -151,6 +194,12 @@ export default function ReplayPlayer({
             onReady={setMapApi}
             onError={onError}
           />
+        )}
+        {!mapFailed && mapApi && phases.length > 0 && (
+          <FlightPhaseBadge phase={phases[pointIndexAt(points, time)]} />
+        )}
+        {!mapFailed && mapApi && camera === "follow" && (
+          <FlightHud points={points} gaps={gaps} time={time} />
         )}
       </div>
 
@@ -186,6 +235,22 @@ export default function ReplayPlayer({
               className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
               style={{ insetInlineStart: 0, width: `${percent(time)}%` }}
             />
+            {/* Gaps in the data: amber while GPS was lost, grey with no data. */}
+            {gaps
+              .filter((gap) => gap.to > start && gap.from < end)
+              .map((gap) => (
+                <span
+                  key={gap.from}
+                  className={cn(
+                    "absolute top-1/2 h-2 -translate-y-1/2 rounded-sm",
+                    gap.reason === "gpsLost" ? "bg-amber-400/70" : "bg-foreground-2/50",
+                  )}
+                  style={{
+                    insetInlineStart: `${percent(Math.max(gap.from, start))}%`,
+                    width: `max(2px, ${percent(Math.min(gap.to, end)) - percent(Math.max(gap.from, start))}%)`,
+                  }}
+                />
+              ))}
             {markers.map((marker) => (
               <span
                 key={marker.key}

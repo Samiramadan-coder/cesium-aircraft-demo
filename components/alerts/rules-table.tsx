@@ -261,6 +261,8 @@ function Threshold({ rule }: { rule: AlertRule }) {
       return t("signalLost", { value: number(threshold.timeoutSec) });
     case "atzAltitudeWarning":
       return t("atzAltitudeWarning", { value: number(threshold.ceilingFt) });
+    case "gpsFixLost":
+      return t("gpsFixLost");
     default:
       return <span className="text-muted">—</span>;
   }

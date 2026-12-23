@@ -17,7 +17,8 @@ import type { Tracker, TrackerDetails } from "@/types/trackers";
 import type { TrackedAircraft } from "@/types/tracking";
 import { ErrorNotice, Panel } from "./feedback";
 import {
-  BatteryLevel,
+  PowerLevel,
+  isExternallyPowered,
   DATE_TIME_FORMAT,
   EMPTY,
   SignalStrength,
@@ -104,6 +105,7 @@ export default function TrackerSheet({
                     <TrackerHealthTab
                       trackerId={state.data.id}
                       events={state.data.connectionEvents ?? []}
+                      showBattery={!isExternallyPowered(state.data)}
                     />
                   </TabsContent>
                 </>
@@ -222,8 +224,10 @@ function LiveStatus({ details }: { details: TrackerDetails }) {
           <SignalStrength value={details.signalStrength} />
         </Panel>
         <Panel className="space-y-1.5">
-          <p className="text-sm text-foreground-2">{t("battery")}</p>
-          <BatteryLevel value={details.batteryPercent} />
+          <p className="text-sm text-foreground-2">
+            {isExternallyPowered(details) ? t("power") : t("battery")}
+          </p>
+          <PowerLevel tracker={details} />
         </Panel>
       </div>
 

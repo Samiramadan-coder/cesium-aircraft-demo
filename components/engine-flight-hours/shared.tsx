@@ -166,19 +166,34 @@ const COMPLIANCE_STYLES: Record<Compliance, string> = {
   violation: "border-danger/40 bg-danger/10 text-danger",
 };
 
-export function ComplianceBadge({ compliance }: { compliance: Compliance }) {
+/**
+ * The API is not consistent about the spelling ("warning" on flights,
+ * "warnings" elsewhere); one value per result, so labels and colours match.
+ */
+export function normalizeCompliance(value: string): Compliance {
+  if (value === "warning" || value === "warnings") return "warnings";
+  if (value === "violation" || value === "violations") return "violation";
+  return "compliant";
+}
+
+export function ComplianceBadge({
+  compliance: raw,
+}: {
+  compliance: Compliance | (string & {});
+}) {
   const t = useTranslations("EngineHours.compliance");
+  const compliance = normalizeCompliance(raw);
 
   return (
     <Badge
       variant="outline"
       className={cn(
         "gap-1.5",
-        COMPLIANCE_STYLES[compliance] ?? COMPLIANCE_STYLES.compliant,
+        COMPLIANCE_STYLES[compliance],
       )}
     >
       <span className="size-1.5 rounded-full bg-current" />
-      {t.has(compliance) ? t(compliance) : compliance}
+      {t(compliance)}
     </Badge>
   );
 }

@@ -31,7 +31,11 @@ export default async function Page({
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
-      <Header kpis={kpis} firmwareVersions={firmwareVersions} />
+      <Header
+        kpis={kpis}
+        trackers={allTrackers ?? trackers}
+        firmwareVersions={firmwareVersions}
+      />
 
       <Filters
         models={firmwareVersions.map((item) => item.model)}

@@ -13,7 +13,12 @@
   },
   "AircraftDemo": {
     "loadingGlobe": "Loading 3D globe…",
-    "mapKeyMissing": "Neither {googleVariable} nor {ionVariable} is set — terrain, buildings and imagery may not load. Add one to {file} and restart."
+    "mapKeyMissing": "Neither {googleVariable} nor {ionVariable} is set — terrain, buildings and imagery may not load. Add one to {file} and restart.",
+    "map": {
+      "gpsLost": "GPS lost",
+      "dataAge": "Data {age} old",
+      "loading": "Loading 3D map…"
+    }
   },
   "AircraftControls": {
     "follow": "Follow",
@@ -64,18 +69,19 @@
       "signal": "Signal",
       "battery": "Battery",
       "tracker": "Tracker",
-      "flight": "Flight"
+      "flight": "Flight",
+      "power": "External power"
     },
     "units": {
       "feet": "{value} ft",
       "knots": "{value} kt",
       "degrees": "{value}°",
-      "utcTime": "{time} UTC",
       "feetAmsl": "{value} ft AMSL",
       "nauticalMiles": "{value} NM",
       "percent": "{value}%",
       "heading": "{point} · {value}°",
-      "utcTimeAgo": "{time} UTC · {ago}"
+      "localTimeAgo": "{time} UAE · {ago}",
+      "volts": "{value} V"
     },
     "noValue": "—",
     "zoneStatus": "{zone} · {state}",
@@ -115,7 +121,8 @@
       "ceilingExceeded": "Ceiling exceeded",
       "outsideZone": "Outside zone",
       "atzAltitudeWarning": "ATZ altitude warning",
-      "signalLost": "Signal lost"
+      "signalLost": "Signal lost",
+      "gpsFixLost": "GPS fix lost"
     },
     "follow": "Follow aircraft",
     "unfollow": "Stop following",
@@ -123,7 +130,10 @@
     "tabs": {
       "details": "Details",
       "events": "Events"
-    }
+    },
+    "externalPower": "Aircraft power",
+    "gpsLost": "GPS lost",
+    "gpsLostHint": "The tracker has no GPS fix. The last good position is shown."
   },
   "AircraftEvents": {
     "types": {
@@ -132,7 +142,8 @@
       "takeoff": "Takeoff",
       "landing": "Landing",
       "signalLost": "Signal lost",
-      "signalRestored": "Signal restored"
+      "signalRestored": "Signal restored",
+      "gpsFixLost": "GPS fix lost"
     },
     "statusChanged": "{from} → {to}",
     "none": "No recent events",
@@ -151,7 +162,7 @@
     "metaTitle": "Sign in",
     "logoAlt": "Emirates Falcons Aviation logo",
     "tagline": "Real-time airspace monitoring and aircraft tracking",
-    "station": "Falcon Airport",
+    "station": "Emirates Falcons Aviation",
     "title": "Sign in",
     "subtitle": "Enter your credentials to access the flight tracking console",
     "email": "Email",
@@ -183,7 +194,7 @@
     "logoAlt": "Emirates Falcons Aviation logo",
     "open": "Open menu",
     "close": "Close menu",
-    "station": "Falcon Airport · Flight tracking console",
+    "station": "Emirates Falcons Aviation · Flight tracking console",
     "sections": {
       "flightTracking": "Flight Tracking"
     },
@@ -194,8 +205,8 @@
       "alerts": "Alerts",
       "trackers": "Trackers",
       "engineHours": "Engine & Flight Hours",
-      "adminstration": "Adminstration",
-      "aircrafts": "AirCrafts",
+      "administration": "Administration",
+      "aircrafts": "Aircraft",
       "pilots": "Pilots"
     }
   },
@@ -219,7 +230,14 @@
     "noNotifications": "No notifications yet",
     "unread": "Unread",
     "showOnMap": "Show on map",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "timeZone": "UAE time",
+    "timeZoneHint": "All times are UAE time (UTC+4)",
+    "notificationFallback": {
+      "warning": "Warning alert",
+      "critical": "Critical alert",
+      "info": "Notice"
+    }
   },
   "Profile": {
     "account": "Account details",
@@ -259,7 +277,7 @@
     "profile": {
       "description": "Your account details and preferences will appear here."
     },
-    "adminstration": {
+    "administration": {
       "description": "Club staff, their roles and permissions will appear here."
     }
   },
@@ -362,7 +380,9 @@
         "groundRun": "Ground run",
         "checkride": "Checkride",
         "rental": "Rental",
-        "trialFlight": "Trial Flight"
+        "trialFlight": "Trial Flight",
+        "navigation": "Navigation",
+        "test": "Test flight"
       },
       "log": {
         "date": "Date",
@@ -533,7 +553,8 @@
         "lastPosition": "Last position",
         "gpsSatellites": "GPS satellites",
         "gpsAccuracy": "GPS accuracy",
-        "meters": "{value} m"
+        "meters": "{value} m",
+        "power": "Power"
       },
       "configuration": {
         "serverHost": "Server address",
@@ -641,6 +662,10 @@
       "allOperators": "All operators",
       "allAircraft": "All aircraft",
       "noMatches": "No trackers match these filters."
+    },
+    "power": {
+      "external": "External power",
+      "externalVolts": "External power {value} V"
     }
   },
   "Flights": {
@@ -718,7 +743,28 @@
         "takeoff": "Takeoff",
         "landing": "Landing",
         "noTrack": "No track was recorded for this flight.",
-        "mapUnavailable": "The 3D map could not be loaded."
+        "mapUnavailable": "The 3D map could not be loaded.",
+        "gpsLost": "GPS lost",
+        "noData": "No data",
+        "loadingMap": "Loading 3D map…",
+        "hud": {
+          "label": "Flight instruments",
+          "altitude": "Altitude",
+          "agl": "Above ground",
+          "speed": "Ground speed",
+          "heading": "Heading",
+          "verticalSpeed": "Climb rate"
+        },
+        "phase": {
+          "label": "Flight phase: {phase}",
+          "parked": "Parked",
+          "taxi": "Taxi",
+          "takeoff": "Take-off",
+          "climb": "Climb",
+          "cruise": "Cruise",
+          "descent": "Descent",
+          "landing": "Landing"
+        }
       },
       "telemetry": {
         "altitude": "Altitude (ft)",
@@ -761,6 +807,19 @@
       "notFound": {
         "title": "Flight not found",
         "description": "This flight doesn't exist or is no longer available."
+      },
+      "pilotUnconfirmed": "Not confirmed (aircraft's default pilot)",
+      "pilotUnconfirmedHint": "Operations haven't confirmed who flew yet.",
+      "correct": {
+        "open": "Edit",
+        "title": "Edit flight",
+        "description": "Flight {id}: who flew it, and what kind of flight it was.",
+        "pilot": "Pilot",
+        "pilotNotConfirmed": "Not confirmed",
+        "flightType": "Flight type",
+        "bookingRef": "Booking reference",
+        "hint": "The pilot is also set on the flight's alerts. Changing the type recalculates compliance: a navigation flight may leave the training area.",
+        "submit": "Save"
       }
     },
     "errorPage": {
@@ -839,7 +898,7 @@
       }
     }
   },
-  "Adminstration": {
+  "Administration": {
     "pages": {
       "staff": "Staff",
       "alertRecipients": "Alert recipients"
@@ -903,7 +962,8 @@
       "nearBoundary": "Near Boundary",
       "outsideZone": "Outside Zone",
       "signalLost": "Signal Lost",
-      "nearCeiling": "Near Ceiling"
+      "nearCeiling": "Near Ceiling",
+      "gpsFixLost": "GPS Fix Lost"
     },
     "table": {
       "columns": {
@@ -931,7 +991,9 @@
         "altitude": "Altitude",
         "distanceToBoundary": "Distance to boundary",
         "duration": "Duration",
-        "location": "Location"
+        "location": "Location",
+        "occurrences": "Crossings",
+        "maxExcess": "Worst past the limit"
       },
       "timeline": {
         "title": "Timeline",
@@ -939,12 +1001,20 @@
         "acknowledged": "Acknowledged",
         "acknowledgedBy": "Acknowledged by {name}",
         "resolved": "Resolved",
-        "resolvedBy": "Resolved by {name}"
-      }
+        "resolvedBy": "Resolved by {name}",
+        "resolvedAutomatically": "Resolved automatically"
+      },
+      "timesCrossed": "{count, plural, one {# time} other {# times}}",
+      "retroactive": "Found in late data",
+      "retroactiveHint": "Found in records the tracker stored during a coverage gap and uploaded later. It counts for the flight's compliance but was not sent by SMS, email or live."
     },
     "resolutions": {
       "falseAlarm": "False alarm",
-      "pilotCorrected": "Pilot corrected"
+      "pilotCorrected": "Pilot corrected",
+      "zoneAdjusted": "Zone adjusted",
+      "other": "Other",
+      "conditionCleared": "Condition cleared",
+      "dataDelayed": "Data arrived late (no gap)"
     },
     "filters": {
       "search": "Search aircraft, pilot or flight ID",
@@ -1017,7 +1087,8 @@
         "nearCeiling": "Aircraft within {value} ft of the zone ceiling",
         "ceilingExceeded": "Aircraft climbs above the zone ceiling",
         "signalLost": "No tracker signal for more than {value} seconds",
-        "atzAltitudeWarning": "Aircraft above {value} ft inside the ATZ"
+        "atzAltitudeWarning": "Aircraft above {value} ft inside the ATZ",
+        "gpsFixLost": "Tracker reporting without a GPS fix"
       }
     }
   },

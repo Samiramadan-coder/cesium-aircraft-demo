@@ -57,6 +57,13 @@ export function AppHeader({
 
       <div className="flex items-center gap-1 sm:gap-2">
         <RealtimeIndicator />
+        {/* Every time in the app is in this zone; said once, here. */}
+        <span
+          className="hidden rounded-md border border-border px-2 py-1 text-xs text-muted-foreground md:inline"
+          title={tHeader("timeZoneHint")}
+        >
+          {tHeader("timeZone")}
+        </span>
         <WeatherBadge weather={weather} />
 
         <NotificationsMenu />

@@ -31,9 +31,12 @@ function toSeries(
 export default function TrackerHealthTab({
   trackerId,
   events,
+  showBattery = true,
 }: {
   trackerId: string;
   events: ConnectionEvent[];
+  /** False for trackers on aircraft power: their battery reads 0 %. */
+  showBattery?: boolean;
 }) {
   const t = useTranslations("Trackers.details.health");
   const { state, retry } = useLoad(trackerId, getTrackerHealth);
@@ -59,12 +62,14 @@ export default function TrackerHealthTab({
             color="var(--primary)"
             series={toSeries(state.data, "signalStrength")}
           />
-          <ChartSection
-            title={t("batteryTitle")}
-            label={t("battery")}
-            color={BATTERY_COLOR}
-            series={toSeries(state.data, "batteryPercent")}
-          />
+          {showBattery && (
+            <ChartSection
+              title={t("batteryTitle")}
+              label={t("battery")}
+              color={BATTERY_COLOR}
+              series={toSeries(state.data, "batteryPercent")}
+            />
+          )}
         </>
       )}
 

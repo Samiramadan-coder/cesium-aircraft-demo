@@ -3,6 +3,7 @@ import { hasLocale } from "next-intl";
 import { unstable_rethrow } from "next/navigation";
 import { getRequestConfig } from "next-intl/server";
 import { getLocaleFromRequest } from "@/lib/api/locale";
+import { DISPLAY_TIME_ZONE } from "@/constants/time-zone";
 import { routing } from "./routing";
 
 // The [locale] segment, read from the root layout's params. This replaces
@@ -31,7 +32,8 @@ export default getRequestConfig(async ({ locale: explicitLocale }) => {
   return {
     locale,
     messages: (await import(`../messages/${locale}.json`)).default,
-    // Tracking timestamps are shown in UTC, as is usual in aviation.
-    timeZone: "UTC",
+    // The club works in UAE time, like the backend's TRACKING_DISPLAY_TIMEZONE.
+    // Pages that show times say so once (Common.timeZoneNote).
+    timeZone: DISPLAY_TIME_ZONE,
   };
 });

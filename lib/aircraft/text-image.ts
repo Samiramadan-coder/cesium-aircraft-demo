@@ -79,3 +79,26 @@ export function createTextImage(
 
   return { canvas, width, height };
 }
+
+const cachedImages = new Map<string, TextImage>();
+const MAX_CACHED_IMAGES = 300;
+
+/**
+ * `createTextImage`, cached by text and style, for text that changes while
+ * shown (a billboard drawing the same text again reuses its image).
+ */
+export function cachedTextImage(
+  text: string,
+  options: Parameters<typeof createTextImage>[1] = {},
+): TextImage {
+  const key = `${JSON.stringify(options)}|${text}`;
+  let image = cachedImages.get(key);
+  if (!image) {
+    image = createTextImage(text, options);
+    if (cachedImages.size >= MAX_CACHED_IMAGES) {
+      cachedImages.delete(cachedImages.keys().next().value!);
+    }
+    cachedImages.set(key, image);
+  }
+  return image;
+}

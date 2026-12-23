@@ -9,7 +9,7 @@ import {
 
 import {
   AircraftCell,
-  BatteryLevel,
+  PowerLevel,
   EMPTY,
   SignalStrength,
   TrackerStatusBadge,
@@ -162,7 +162,7 @@ export default function DataPreview({
                   />
                 </TableCell>
                 <TableCell>
-                  <BatteryLevel value={tracker.batteryPercent} />
+                  <PowerLevel tracker={tracker} />
                 </TableCell>
                 <TableCell
                   className={cn(
