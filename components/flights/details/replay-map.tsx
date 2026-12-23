@@ -471,6 +471,24 @@ function createReplayScene(
 
   // The aircraft, its flown path, and a label with altitude and height.
   const durationS = Cesium.JulianDate.secondsDifference(stop, start);
+  // Circuit sessions (ET-37): the flown path shows only the current circuit,
+  // from the touchdown before it, so 15 loops don't pile up; the faint route
+  // above still shows the others.
+  const touchdowns = samples.flatMap((s, i) =>
+    i > 0 && s.onGround && !samples[i - 1].onGround ? [times[i]] : [],
+  );
+  const airborneLegs = samples.filter(
+    (s, i) => !s.onGround && (i === 0 || samples[i - 1].onGround),
+  ).length;
+  const flownTrailS = (time: CesiumModule.JulianDate) => {
+    if (airborneLegs < 2) return durationS + 1;
+    let from = start;
+    for (const touchdown of touchdowns) {
+      if (Cesium.JulianDate.lessThan(touchdown, time)) from = touchdown;
+      else break;
+    }
+    return Math.max(0, Cesium.JulianDate.secondsDifference(time, from)) + 1;
+  };
   const trailColor = Cesium.Color.fromCssColorString(COLORS.trail);
   const trailGroundColor = Cesium.Color.fromCssColorString(COLORS.trailGround);
   let labelIndex = -1;
@@ -562,7 +580,7 @@ function createReplayScene(
     },
     path: {
       leadTime: 0,
-      trailTime: durationS + 1,
+      trailTime: new Cesium.CallbackProperty((time) => flownTrailS(time!), false),
       width: 4,
       resolution: 1,
       material: new Cesium.PolylineGlowMaterialProperty({

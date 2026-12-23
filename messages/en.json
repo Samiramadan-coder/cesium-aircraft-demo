@@ -16,9 +16,10 @@
     "mapKeyMissing": "Neither {googleVariable} nor {ionVariable} is set — terrain, buildings and imagery may not load. Add one to {file} and restart.",
     "map": {
       "gpsLost": "GPS lost",
-      "dataAge": "Data {age} old",
+      "dataAge": "Data delayed {age}",
       "loading": "Loading 3D map…"
-    }
+    },
+    "exitFullscreen": "Exit full screen"
   },
   "AircraftControls": {
     "follow": "Follow",
@@ -37,7 +38,15 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "rotateLeft": "Rotate left",
-    "rotateRight": "Rotate right"
+    "rotateRight": "Rotate right",
+    "zones": "Zones",
+    "showZonesHint": "Show the zones",
+    "hideZonesHint": "Hide the zones",
+    "fullTrack": "Full track",
+    "fullTrackHint": "Show the whole route since engine start",
+    "recentTrackHint": "Show only the last 3 minutes of the route",
+    "fullscreen": "Full screen",
+    "fullscreenHint": "Show only the map, following the aircraft"
   },
   "AircraftInfoPanel": {
     "noAircraft": "No aircraft",
@@ -51,7 +60,8 @@
       "acquiring": "Acquiring",
       "paused": "Paused",
       "live": "Live",
-      "lastKnown": "Last known"
+      "lastKnown": "Last known",
+      "delayed": "Delayed {seconds} s"
     },
     "fields": {
       "altitude": "Altitude",

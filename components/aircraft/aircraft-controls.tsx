@@ -2,9 +2,12 @@
 
 import type { ReactNode } from "react";
 import {
+  Hexagon,
+  History,
   House,
   LandPlot,
   LocateFixed,
+  Maximize2,
   Move3d,
   Pause,
   Play,
@@ -63,9 +66,14 @@ type AircraftControlsProps = {
   paused: boolean;
   showAirfield: boolean;
   onShowAirfieldChange: (show: boolean) => void;
+  showZones: boolean;
+  onShowZonesChange: (show: boolean) => void;
+  fullTrack: boolean;
+  onFullTrackChange: (full: boolean) => void;
   onCameraModeChange: (mode: CameraMode) => void;
   onResetCamera: () => void;
   onPausedChange: (paused: boolean) => void;
+  onFullscreen: () => void;
 };
 
 export function AircraftControls({
@@ -73,9 +81,14 @@ export function AircraftControls({
   paused,
   showAirfield,
   onShowAirfieldChange,
+  showZones,
+  onShowZonesChange,
+  fullTrack,
+  onFullTrackChange,
   onCameraModeChange,
   onResetCamera,
   onPausedChange,
+  onFullscreen,
 }: AircraftControlsProps) {
   const t = useTranslations("AircraftControls");
 
@@ -115,6 +128,22 @@ export function AircraftControls({
           <LandPlot data-icon="inline-start" />
         </ControlButton>
         <ControlButton
+          label={t("zones")}
+          hint={showZones ? t("hideZonesHint") : t("showZonesHint")}
+          active={showZones}
+          onClick={() => onShowZonesChange(!showZones)}
+        >
+          <Hexagon data-icon="inline-start" />
+        </ControlButton>
+        <ControlButton
+          label={t("fullTrack")}
+          hint={fullTrack ? t("recentTrackHint") : t("fullTrackHint")}
+          active={fullTrack}
+          onClick={() => onFullTrackChange(!fullTrack)}
+        >
+          <History data-icon="inline-start" />
+        </ControlButton>
+        <ControlButton
           label={paused ? t("resume") : t("pause")}
           hint={paused ? t("resumeHint") : t("pauseHint")}
           onClick={() => onPausedChange(!paused)}
@@ -124,6 +153,13 @@ export function AircraftControls({
           ) : (
             <Pause data-icon="inline-start" />
           )}
+        </ControlButton>
+        <ControlButton
+          label={t("fullscreen")}
+          hint={t("fullscreenHint")}
+          onClick={onFullscreen}
+        >
+          <Maximize2 data-icon="inline-start" />
         </ControlButton>
       </Card>
     </TooltipProvider>

@@ -40,6 +40,9 @@ import { useEventLabel } from "@/components/aircraft/aircraft-events";
 import { getPrimaryZoneStatus } from "@/lib/aircraft/zones";
 import { isValidFix } from "@/lib/aircraft/motion";
 import { FALCON_AIRPORT } from "@/lib/aircraft/flight-zones";
+import { Minimize2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { AircraftControls } from "@/components/aircraft/aircraft-controls";
 import { MapNavControls } from "@/components/aircraft/map-nav-controls";
 import { AircraftInfoPanel } from "@/components/aircraft/aircraft-info-panel";
@@ -136,9 +139,45 @@ export function AircraftDemo({
   const zoneStatus = selectedAircraft
     ? getPrimaryZoneStatus(selectedAircraft.currentPosition, zones)
     : null;
-  const [cameraMode, setCameraMode] = useState<CameraMode>("free");
+  // Behind the first aircraft on the map (it is selected as it appears).
+  const [cameraMode, setCameraMode] = useState<CameraMode>("follow");
+  // Full screen: only the map and the aircraft, no panels or buttons but
+  // one to leave. Also works where the browser has no Fullscreen API
+  // (iPhone): the map then just covers the page.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const enterFullscreen = useCallback(() => {
+    setFullscreen(true);
+    setCameraMode("follow");
+    rootRef.current?.requestFullscreen?.().catch(() => {});
+  }, []);
+  const exitFullscreen = useCallback(() => {
+    setFullscreen(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!fullscreen) return;
+    // Esc in real full screen: the browser leaves it; follow it.
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    // Esc without the Fullscreen API.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") exitFullscreen();
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [fullscreen, exitFullscreen]);
   const [paused, setPaused] = useState(false);
   const [showAirfield, setShowAirfield] = useState(true);
+  const [showZones, setShowZones] = useState(true);
+  // Off by default: on circuit sessions the whole route is 15 overlapping
+  // loops (ET-37).
+  const [fullTrack, setFullTrack] = useState(false);
   const center = useMemo(
     () => airfield?.referencePoint ?? FALCON_AIRPORT,
     [airfield],
@@ -451,13 +490,21 @@ export function AircraftDemo({
 
   return (
     // Fills the shell's content area (see components/layout/app-shell.tsx).
-    <div className="dark absolute inset-0 overflow-hidden bg-black text-foreground">
+    <div
+      ref={rootRef}
+      className={cn(
+        "dark inset-0 overflow-hidden bg-black text-foreground",
+        fullscreen ? "fixed z-50" : "absolute",
+      )}
+    >
       <AircraftMap
         center={center}
         googleMapsApiKey={googleMapsApiKey}
         zones={zones}
         airfield={airfield}
         showAirfield={showAirfield}
+        showZones={showZones}
+        fullTrack={fullTrack}
         selectedAircraftId={selectedAircraftId}
         cameraMode={cameraMode}
         paused={paused}
@@ -469,7 +516,25 @@ export function AircraftDemo({
 
       {/* Phones: controls on top, info panel docked at the bottom (above the
           Cesium credits). Wider screens: panel and controls side by side. */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col-reverse justify-between gap-3 p-3 pb-9 sm:flex-row sm:items-start sm:p-4">
+      {fullscreen && (
+        <div className="absolute end-3 top-3 sm:end-4 sm:top-4">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="bg-card/50 opacity-60 backdrop-blur-md transition-opacity hover:opacity-100 focus-visible:opacity-100"
+            onClick={exitFullscreen}
+          >
+            <Minimize2 data-icon="inline-start" />
+            {t("exitFullscreen")}
+          </Button>
+        </div>
+      )}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-0 flex flex-col-reverse justify-between gap-3 p-3 pb-9 sm:flex-row sm:items-start sm:p-4",
+          fullscreen && "hidden",
+        )}
+      >
         <div className="pointer-events-auto flex w-full flex-col gap-2 sm:max-h-full sm:w-72">
           <AircraftKpis kpis={kpis} />
           <AircraftInfoPanel
@@ -495,18 +560,23 @@ export function AircraftDemo({
             paused={paused}
             showAirfield={showAirfield}
             onShowAirfieldChange={setShowAirfield}
+            showZones={showZones}
+            onShowZonesChange={setShowZones}
+            fullTrack={fullTrack}
+            onFullTrackChange={setFullTrack}
             onCameraModeChange={setCameraMode}
             onResetCamera={() => {
               setCameraMode("free");
               mapApi?.resetCamera();
             }}
             onPausedChange={setPaused}
+            onFullscreen={enterFullscreen}
           />
         </div>
       </div>
 
       {/* Zoom and rotate, at the side of the map (clear of the panels). */}
-      {mapApi && (
+      {mapApi && !fullscreen && (
         <div className="pointer-events-none absolute inset-y-0 end-3 flex items-center sm:end-4">
           <div className="pointer-events-auto">
             <MapNavControls onNudge={mapApi.nudgeCamera} />

@@ -63,20 +63,40 @@ import { addModelLights, loadModelPoints, type ModelPoints } from "@/lib/aircraf
 // always a "next" position to move toward instead of stopping and jumping.
 // How far back is learned per aircraft from how late its positions arrive
 // (tracker interval + polling + network), within these bounds, seconds.
-// With 1 s fixes this settles at about 2.5–3 s behind real time.
-const MIN_DELAY_S = 1;
+// ET-37: with a 1 s minimum the buffer was ~2 s, and 2.3 s arrival jitter
+// emptied it: the aircraft stopped in the air, then sprinted to catch up.
+// At least 3 s behind real time, which is fine for ops.
+const MIN_DELAY_S = 3;
 const INITIAL_DELAY_S = 3;
 const MAX_DELAY_S = 30;
 /** Added to the measured need, seconds. */
 const DELAY_MARGIN_S = 1;
 /** Share of the gap closed per position when the feed gets faster. */
 const DELAY_DECAY = 0.05;
-/** How fast the delay may change: playback runs at 1 ± this rate. */
-const DELAY_RATE = 0.3;
+/** How fast the delay may change: playback runs at 1 ± this rate, so a
+ * catch-up isn't noticeable. */
+const DELAY_RATE = 0.1;
+/** Buffer left (newest sample − drawn moment) below which playback slows
+ * down, seconds, and how much slower at most: 0.2 = down to 0.8× speed. */
+const LOW_BUFFER_S = 1;
+const LOW_BUFFER_SLOWDOWN = 0.2;
+/** More than this behind what the feed needs, seconds: catch up at the
+ * faster rate (1.3× speed) rather than over minutes. */
+const FAR_BEHIND_S = 5;
+const FAST_CATCH_UP_RATE = 0.3;
 
-/** The drawn position is tagged with its age past this, and red past the next. */
+/** The drawn position is tagged "Data delayed" past this, and red past the
+ * next (ET-37: uploads stall 10–45 s in the base turn). */
 const DATA_AGE_NOTICE_S = 5;
-const DATA_AGE_ALERT_S = 30;
+const DATA_AGE_ALERT_S = 20;
+/**
+ * Recent track only, unless "Full track" is on (ET-37: 15 overlapping
+ * circuits cluttered the view): the last RECENT_BRIGHT_S at full strength,
+ * then faint up to RECENT_TRAIL_S, seconds.
+ */
+const RECENT_BRIGHT_S = 60;
+const RECENT_TRAIL_S = 180;
+const RECENT_TAIL_ALPHA = 0.3;
 /** The line down to the ground is drawn above this height. */
 const DROP_LINE_MIN_AGL_FT = 15;
 /**
@@ -134,7 +154,7 @@ export type AircraftMapLabels = {
 
 const DEFAULT_LABELS: AircraftMapLabels = {
   gpsLost: "GPS lost",
-  dataAge: (seconds) => `Data ${seconds} s old`,
+  dataAge: (seconds) => `Data delayed ${seconds} s`,
   loading: "Loading 3D map…",
 };
 
@@ -142,6 +162,8 @@ type AircraftTrack = {
   entity: CesiumModule.Entity;
   /** Draws the flown route; separate so it can end where the model is. */
   pathEntity: CesiumModule.Entity;
+  /** The faint older part of the recent track (hidden with "Full track"). */
+  tailEntity: CesiumModule.Entity;
   /** Reported positions and attitudes, at their own timestamps. */
   position: CesiumModule.SampledPositionProperty;
   orientation: CesiumModule.SampledProperty;
@@ -342,9 +364,27 @@ function createAircraftScene(
     // or slowing down its playback a little instead of jumping.
     const step = DELAY_RATE * dt;
     for (const track of tracks.values()) {
+      // Never run dry: when the next fix is late, slow down smoothly before
+      // reaching the newest sample, instead of stopping in the air there.
+      const left = Cesium.JulianDate.secondsDifference(
+        track.lastSample,
+        clock.currentTime,
+      ) + track.delay;
+      if (track.flightStart !== null && left < LOW_BUFFER_S) {
+        const slowdown =
+          LOW_BUFFER_SLOWDOWN * Math.min(1, (LOW_BUFFER_S - left) / LOW_BUFFER_S);
+        track.delay = Math.min(track.delay + slowdown * dt, MAX_DELAY_S);
+        track.targetDelay = Math.max(track.targetDelay, track.delay);
+        continue;
+      }
+      // Far behind after a long upload stall: catch up a little faster.
+      const catchUp =
+        track.delay - track.targetDelay > FAR_BEHIND_S
+          ? FAST_CATCH_UP_RATE * dt
+          : step;
       track.delay += Cesium.Math.clamp(
         track.targetDelay - track.delay,
-        -step,
+        -catchUp,
         step,
       );
     }
@@ -368,6 +408,16 @@ function createAircraftScene(
       return track.firstSample;
     }
     return shifted;
+  }
+
+  /**
+   * Whole seconds since the newest fix was taken: "Data delayed" when
+   * uploads stall. Not the playback delay, which is a few seconds anyway.
+   */
+  function fixAgeS(track: AircraftTrack) {
+    return Number.isFinite(track.lastTime)
+      ? Math.max(0, Math.floor((nowMs() - track.lastTime) / 1000))
+      : 0;
   }
 
   /** Whole seconds between real time and the moment an aircraft is drawn at. */
@@ -576,6 +626,7 @@ function createAircraftScene(
       },
     });
 
+    entity.show = zonesVisible;
     const record: ZoneRecord = {
       zone,
       entity,
@@ -734,6 +785,28 @@ function createAircraftScene(
     for (const entity of airfieldEntities) entity.show = visible;
   }
 
+  let zonesVisible = true;
+  function setZonesVisible(visible: boolean) {
+    zonesVisible = visible;
+    for (const record of zoneRecords.values()) record.entity.show = visible;
+  }
+
+  // Off: only the last few minutes of each aircraft's route are drawn; the
+  // history, frozen routes and gap lines show with "Full track".
+  let fullTrack = false;
+  function setFullTrack(full: boolean) {
+    fullTrack = full;
+    for (const segments of trailSegments.values()) {
+      for (const { entity } of segments) entity.show = full;
+    }
+    for (const gaps of trailGaps.values()) {
+      for (const entity of gaps) entity.show = full;
+    }
+    for (const track of tracks.values()) {
+      for (const entity of track.gapEntities) entity.show = full;
+    }
+  }
+
   // Route history from the API, drawn under the live path: one polyline per
   // run of points with the same color, so warnings show up on the route.
   type TrailSegment = {
@@ -807,6 +880,7 @@ function createAircraftScene(
   ) {
     if (track.flightStart === null) return;
     const entity = gapLine(from, to, reason, onGround);
+    entity.show = fullTrack;
     trailOwners.set(entity, id);
     track.gapEntities.push(entity);
   }
@@ -831,6 +905,7 @@ function createAircraftScene(
     const entity = viewer.entities.add({
       // The path's own material, so selecting the aircraft recolors it too.
       polyline: { positions, width: 6, material: track.trail },
+      show: fullTrack,
     });
     trailOwners.set(entity, track.entity.id);
     track.gapEntities.push(entity);
@@ -929,6 +1004,8 @@ function createAircraftScene(
       }
     }
     flush();
+    for (const { entity } of segments) entity.show = fullTrack;
+    for (const entity of gaps) entity.show = fullTrack;
     trailSegments.set(id, segments);
     trailGaps.set(id, gaps);
   }
@@ -1174,6 +1251,13 @@ function createAircraftScene(
       },
     });
 
+    /** Seconds of route since the path (re)started, at clock time `time`. */
+    const routeSpanS = (time: CesiumModule.JulianDate) => {
+      const start = pathStartOf(track);
+      return start
+        ? Math.max(0, Cesium.JulianDate.secondsDifference(time, start))
+        : 60 * 60;
+    };
     // Travelled route, 3D, drawn from the samples up to where the model is.
     const pathEntity = viewer.entities.add({
       position,
@@ -1193,27 +1277,65 @@ function createAircraftScene(
           () => track.flightStart !== null,
           false,
         ),
-        trailTime: new Cesium.CallbackProperty((time) => {
-          const start = pathStartOf(track);
-          return start
-            ? Math.max(0, Cesium.JulianDate.secondsDifference(time!, start))
-            : 60 * 60;
-        }, false),
+        trailTime: new Cesium.CallbackProperty(
+          (time) =>
+            fullTrack
+              ? routeSpanS(time!)
+              : Math.min(routeSpanS(time!), RECENT_BRIGHT_S),
+          false,
+        ),
         width: 6,
         resolution: 1,
         material: trail,
       },
     });
     trailOwners.set(pathEntity, update.id);
+    // Older part of the recent track, faint, so it fades out behind.
+    const tailColor = new Cesium.Color();
+    const tailEntity = viewer.entities.add({
+      position,
+      path: {
+        leadTime: new Cesium.CallbackProperty(
+          (time) =>
+            Math.min(
+              -track.delay,
+              Cesium.JulianDate.secondsDifference(track.lastSample, time!),
+            ),
+          false,
+        ),
+        show: new Cesium.CallbackProperty(
+          () => track.flightStart !== null && !fullTrack,
+          false,
+        ),
+        trailTime: new Cesium.CallbackProperty(
+          (time) => Math.min(routeSpanS(time!), RECENT_TRAIL_S),
+          false,
+        ),
+        width: 4,
+        resolution: 1,
+        material: new Cesium.PolylineGlowMaterialProperty({
+          glowPower: 0.2,
+          color: new Cesium.CallbackProperty(
+            (time) =>
+              Cesium.Color.clone(
+                trail.color?.getValue(time!) ?? trailColor,
+                tailColor,
+              ).withAlpha(RECENT_TAIL_ALPHA, tailColor),
+            false,
+          ),
+        }),
+      },
+    });
+    trailOwners.set(tailEntity, update.id);
 
-    // How old the drawn position is (playback delay + network + a stopped
-    // feed), under the model once it is more than a few seconds behind.
+    // How old the newest fix is (network + a stalled upload), under the
+    // model once it is more than a few seconds old.
     let ageShown = -1;
     let ageText = "";
     // Billboards drawn by the browser rather than labels, so translated
     // (Arabic) text is shaped correctly; see createTextImage.
     const ageImage = () => {
-      const seconds = dataAgeS(track);
+      const seconds = fixAgeS(track);
       if (seconds !== ageShown) {
         ageShown = seconds;
         ageText = labels.dataAge(seconds);
@@ -1228,7 +1350,7 @@ function createAircraftScene(
       billboard: {
         ...textBillboard(ageImage),
         show: new Cesium.CallbackProperty(
-          () => dataAgeS(track) > DATA_AGE_NOTICE_S,
+          () => fixAgeS(track) > DATA_AGE_NOTICE_S,
           false,
         ),
         pixelOffset: new Cesium.Cartesian2(0, 30),
@@ -1288,6 +1410,7 @@ function createAircraftScene(
     const track: AircraftTrack = {
       entity,
       pathEntity,
+      tailEntity,
       position,
       orientation,
       ground,
@@ -1660,6 +1783,16 @@ function createAircraftScene(
       track.altitude.reset();
       track.attitude = createAttitudeFilter();
     } else if (continues) {
+      // Held at the newest sample (the feed was late): continue from where
+      // it is drawn rather than sprinting to where it should be by now. The
+      // larger delay then eases off at DELAY_RATE.
+      const heldS =
+        Cesium.JulianDate.secondsDifference(clock.currentTime, track.lastSample) -
+        track.delay;
+      if (heldS > 0) {
+        track.delay = Math.min(track.delay + heldS, MAX_DELAY_S);
+        track.targetDelay = Math.max(track.targetDelay, track.delay);
+      }
       // How late this position came: the aircraft must be drawn at least
       // this far behind to have reached the previous one by now. Grow the
       // delay at once, shrink it slowly so one late poll doesn't jerk.
@@ -1807,11 +1940,13 @@ function createAircraftScene(
     // Removing the entities takes the model, label and path with them.
     viewer.entities.remove(track.entity);
     viewer.entities.remove(track.pathEntity);
+    viewer.entities.remove(track.tailEntity);
     viewer.entities.remove(track.ageEntity);
     viewer.entities.remove(track.gpsLostEntity);
     track.removeLights();
     viewer.entities.remove(track.dropLineEntity);
     trailOwners.delete(track.pathEntity);
+    trailOwners.delete(track.tailEntity);
     clearGaps(track);
     tracks.delete(id);
     clearTrail(id);
@@ -1927,6 +2062,8 @@ function createAircraftScene(
     setZones,
     setAirfield,
     setAirfieldVisible,
+    setZonesVisible,
+    setFullTrack,
     setTrail,
     setFlightStart,
     setMarkers,
@@ -1952,6 +2089,10 @@ type AircraftMapProps = {
   /** Home aerodrome to draw; null draws none. */
   airfield: AirfieldLayout | null;
   showAirfield: boolean;
+  /** Zone volumes drawn. */
+  showZones: boolean;
+  /** The whole route since engine start, rather than the last few minutes. */
+  fullTrack: boolean;
   selectedAircraftId: string | null;
   cameraMode: CameraMode;
   paused: boolean;
@@ -1971,6 +2112,8 @@ export default function AircraftMap({
   zones,
   airfield,
   showAirfield,
+  showZones,
+  fullTrack,
   selectedAircraftId,
   cameraMode,
   paused,
@@ -1989,6 +2132,8 @@ export default function AircraftMap({
     zones,
     airfield,
     showAirfield,
+    showZones,
+    fullTrack,
     selectedAircraftId,
     cameraMode,
     paused,
@@ -2004,6 +2149,8 @@ export default function AircraftMap({
       zones,
       airfield,
       showAirfield,
+      showZones,
+      fullTrack,
       selectedAircraftId,
       cameraMode,
       paused,
@@ -2015,6 +2162,8 @@ export default function AircraftMap({
     sceneRef.current?.setStaleAfter(staleAfterS);
     sceneRef.current?.setZones(zones);
     sceneRef.current?.setAirfieldVisible(showAirfield);
+    sceneRef.current?.setZonesVisible(showZones);
+    sceneRef.current?.setFullTrack(fullTrack);
     sceneRef.current?.setSelectedAircraft(selectedAircraftId);
     sceneRef.current?.setCameraMode(cameraMode);
     sceneRef.current?.setPaused(paused);
@@ -2024,6 +2173,8 @@ export default function AircraftMap({
     zones,
     airfield,
     showAirfield,
+    showZones,
+    fullTrack,
     selectedAircraftId,
     cameraMode,
     paused,
@@ -2065,6 +2216,8 @@ export default function AircraftMap({
         aircraftScene.setZones(settingsRef.current.zones);
         aircraftScene.setAirfield(settingsRef.current.airfield);
         aircraftScene.setAirfieldVisible(settingsRef.current.showAirfield);
+        aircraftScene.setZonesVisible(settingsRef.current.showZones);
+        aircraftScene.setFullTrack(settingsRef.current.fullTrack);
         aircraftScene.setSelectedAircraft(
           settingsRef.current.selectedAircraftId,
         );
