@@ -13,7 +13,12 @@
   },
   "AircraftDemo": {
     "loadingGlobe": "جارٍ تحميل الكرة الأرضية ثلاثية الأبعاد…",
-    "mapKeyMissing": "لم يتم تعيين {googleVariable} ولا {ionVariable} — قد لا يتم تحميل التضاريس والمباني والصور. أضف أحدهما إلى {file} ثم أعد التشغيل."
+    "mapKeyMissing": "لم يتم تعيين {googleVariable} ولا {ionVariable} — قد لا يتم تحميل التضاريس والمباني والصور. أضف أحدهما إلى {file} ثم أعد التشغيل.",
+    "map": {
+      "gpsLost": "فقدان GPS",
+      "dataAge": "البيانات منذ {age}",
+      "loading": "جارٍ تحميل الخريطة ثلاثية الأبعاد…"
+    }
   },
   "AircraftControls": {
     "follow": "تتبّع",
@@ -64,18 +69,19 @@
       "signal": "الإشارة",
       "battery": "البطارية",
       "tracker": "جهاز التتبع",
-      "flight": "الرحلة"
+      "flight": "الرحلة",
+      "power": "طاقة خارجية"
     },
     "units": {
       "feet": "{value} قدم",
       "knots": "{value} عقدة",
       "degrees": "{value}°",
-      "utcTime": "{time} UTC",
       "feetAmsl": "{value} قدم فوق سطح البحر",
       "nauticalMiles": "{value} ميل بحري",
       "percent": "{value}%",
       "heading": "{point} · {value}°",
-      "utcTimeAgo": "{time} UTC · {ago}"
+      "localTimeAgo": "{time} بتوقيت الإمارات · {ago}",
+      "volts": "{value} فولت"
     },
     "noValue": "—",
     "zoneStatus": "{zone} · {state}",
@@ -115,7 +121,8 @@
       "ceilingExceeded": "تجاوز السقف",
       "outsideZone": "خارج المنطقة",
       "atzAltitudeWarning": "تحذير ارتفاع منطقة المطار",
-      "signalLost": "فقدان الإشارة"
+      "signalLost": "فقدان الإشارة",
+      "gpsFixLost": "فقدان إشارة GPS"
     },
     "follow": "تتبع الطائرة",
     "unfollow": "إيقاف التتبع",
@@ -123,7 +130,10 @@
     "tabs": {
       "details": "البيانات",
       "events": "الأحداث"
-    }
+    },
+    "externalPower": "طاقة الطائرة",
+    "gpsLost": "فقدان GPS",
+    "gpsLostHint": "لا يوجد تحديد موقع GPS لجهاز التتبع. يُعرض آخر موقع صحيح."
   },
   "AircraftEvents": {
     "types": {
@@ -132,7 +142,8 @@
       "takeoff": "إقلاع",
       "landing": "هبوط",
       "signalLost": "فقدان الإشارة",
-      "signalRestored": "عودة الإشارة"
+      "signalRestored": "عودة الإشارة",
+      "gpsFixLost": "فقدان إشارة GPS"
     },
     "statusChanged": "{from} ← {to}",
     "none": "لا توجد أحداث حديثة",
@@ -151,7 +162,7 @@
     "metaTitle": "تسجيل الدخول",
     "logoAlt": "شعار صقور الإمارات للطيران",
     "tagline": "مراقبة المجال الجوي وتتبع الطائرات لحظة بلحظة",
-    "station": "مطار الفالكون",
+    "station": "صقور الإمارات للطيران",
     "title": "تسجيل الدخول",
     "subtitle": "أدخل بياناتك للوصول إلى لوحة تتبع الطيران",
     "email": "البريد الإلكتروني",
@@ -183,7 +194,7 @@
     "logoAlt": "شعار صقور الإمارات للطيران",
     "open": "فتح القائمة",
     "close": "إغلاق القائمة",
-    "station": "مطار الفالكون · لوحة تتبع الطيران",
+    "station": "صقور الإمارات للطيران · لوحة تتبع الطيران",
     "sections": {
       "flightTracking": "تتبع الطيران"
     },
@@ -194,7 +205,7 @@
       "alerts": "التنبيهات",
       "trackers": "أجهزة التتبع",
       "engineHours": "ساعات المحرك والطيران",
-      "adminstration": "الإدارة",
+      "administration": "الإدارة",
       "aircrafts": "الطائرات",
       "pilots": "الطيارون"
     }
@@ -219,7 +230,14 @@
     "noNotifications": "لا توجد إشعارات بعد",
     "unread": "غير مقروء",
     "showOnMap": "عرض على الخريطة",
-    "dismiss": "إغلاق"
+    "dismiss": "إغلاق",
+    "timeZone": "توقيت الإمارات",
+    "timeZoneHint": "جميع الأوقات بتوقيت الإمارات (UTC+4)",
+    "notificationFallback": {
+      "warning": "تنبيه تحذيري",
+      "critical": "تنبيه حرج",
+      "info": "إشعار"
+    }
   },
   "Profile": {
     "account": "بيانات الحساب",
@@ -259,7 +277,7 @@
     "profile": {
       "description": "ستظهر هنا بيانات حسابك وتفضيلاتك."
     },
-    "adminstration": {
+    "administration": {
       "description": "سيظهر هنا موظفو النادي وأدوارهم وصلاحياتهم."
     }
   },
@@ -362,7 +380,9 @@
         "groundRun": "تشغيل أرضي",
         "checkride": "رحلة اختبار",
         "rental": "تأجير",
-        "trialFlight": "رحلة تجريبية"
+        "trialFlight": "رحلة تجريبية",
+        "navigation": "ملاحة",
+        "test": "رحلة اختبار"
       },
       "log": {
         "date": "التاريخ",
@@ -533,7 +553,8 @@
         "lastPosition": "آخر موقع",
         "gpsSatellites": "أقمار GPS",
         "gpsAccuracy": "دقة GPS",
-        "meters": "{value} م"
+        "meters": "{value} م",
+        "power": "الطاقة"
       },
       "configuration": {
         "serverHost": "عنوان الخادم",
@@ -641,6 +662,10 @@
       "allOperators": "كل المشغلين",
       "allAircraft": "كل الطائرات",
       "noMatches": "لا توجد أجهزة تتبع تطابق هذه الفلاتر."
+    },
+    "power": {
+      "external": "طاقة خارجية",
+      "externalVolts": "طاقة خارجية {value} فولت"
     }
   },
   "Flights": {
@@ -718,7 +743,28 @@
         "takeoff": "الإقلاع",
         "landing": "الهبوط",
         "noTrack": "لم يُسجَّل مسار لهذه الرحلة.",
-        "mapUnavailable": "تعذّر تحميل الخريطة ثلاثية الأبعاد."
+        "mapUnavailable": "تعذّر تحميل الخريطة ثلاثية الأبعاد.",
+        "gpsLost": "فقدان GPS",
+        "noData": "لا توجد بيانات",
+        "loadingMap": "جارٍ تحميل الخريطة ثلاثية الأبعاد…",
+        "hud": {
+          "label": "عدادات الطيران",
+          "altitude": "الارتفاع",
+          "agl": "عن الأرض",
+          "speed": "السرعة",
+          "heading": "الاتجاه",
+          "verticalSpeed": "معدل الصعود"
+        },
+        "phase": {
+          "label": "مرحلة الطيران: {phase}",
+          "parked": "متوقفة",
+          "taxi": "سير على الأرض",
+          "takeoff": "إقلاع",
+          "climb": "صعود",
+          "cruise": "طيران مستوٍ",
+          "descent": "نزول",
+          "landing": "هبوط"
+        }
       },
       "telemetry": {
         "altitude": "الارتفاع (قدم)",
@@ -761,6 +807,19 @@
       "notFound": {
         "title": "الرحلة غير موجودة",
         "description": "هذه الرحلة غير موجودة أو لم تعد متاحة."
+      },
+      "pilotUnconfirmed": "غير مؤكد (الطيار الافتراضي للطائرة)",
+      "pilotUnconfirmedHint": "لم تؤكد العمليات من قاد الرحلة بعد.",
+      "correct": {
+        "open": "تعديل",
+        "title": "تعديل الرحلة",
+        "description": "الرحلة {id}: من قادها ونوعها.",
+        "pilot": "الطيار",
+        "pilotNotConfirmed": "غير مؤكد",
+        "flightType": "نوع الرحلة",
+        "bookingRef": "رقم الحجز",
+        "hint": "يُطبَّق الطيار أيضًا على تنبيهات الرحلة. تغيير النوع يعيد حساب الالتزام: رحلة الملاحة يمكنها الخروج من منطقة التدريب.",
+        "submit": "حفظ"
       }
     },
     "errorPage": {
@@ -839,7 +898,7 @@
       }
     }
   },
-  "Adminstration": {
+  "Administration": {
     "pages": {
       "staff": "الموظفين",
       "alertRecipients": "مستلمو التنبيهات"
@@ -903,7 +962,8 @@
       "nearBoundary": "قرب الحدود",
       "outsideZone": "خارج المنطقة",
       "signalLost": "فقدان الإشارة",
-      "nearCeiling": "قرب السقف"
+      "nearCeiling": "قرب السقف",
+      "gpsFixLost": "فقدان إشارة GPS"
     },
     "table": {
       "columns": {
@@ -931,7 +991,9 @@
         "altitude": "الارتفاع",
         "distanceToBoundary": "المسافة إلى الحدود",
         "duration": "المدة",
-        "location": "الموقع"
+        "location": "الموقع",
+        "occurrences": "مرات التجاوز",
+        "maxExcess": "أقصى تجاوز للحد"
       },
       "timeline": {
         "title": "التسلسل الزمني",
@@ -939,12 +1001,20 @@
         "acknowledged": "تم الإقرار",
         "acknowledgedBy": "أقرّه {name}",
         "resolved": "تم الحل",
-        "resolvedBy": "حلّه {name}"
-      }
+        "resolvedBy": "حلّه {name}",
+        "resolvedAutomatically": "تم الحل تلقائيًا"
+      },
+      "timesCrossed": "{count, plural, one {مرة واحدة} two {مرتان} few {# مرات} many {# مرة} other {# مرة}}",
+      "retroactive": "اكتُشف في بيانات متأخرة",
+      "retroactiveHint": "اكتُشف في سجلات خزّنها جهاز التتبع أثناء انقطاع التغطية ورفعها لاحقًا. يُحسب في التزام الرحلة لكنه لم يُرسل بالرسائل أو البريد أو مباشرةً."
     },
     "resolutions": {
       "falseAlarm": "إنذار كاذب",
-      "pilotCorrected": "صحّح الطيار المسار"
+      "pilotCorrected": "صحّح الطيار المسار",
+      "zoneAdjusted": "تم تعديل المنطقة",
+      "other": "أخرى",
+      "conditionCleared": "زال السبب",
+      "dataDelayed": "وصلت البيانات متأخرة (بدون انقطاع)"
     },
     "filters": {
       "search": "ابحث بالطائرة أو الطيار أو رقم الرحلة",
@@ -1017,7 +1087,8 @@
         "nearCeiling": "الطائرة على بُعد {value} قدم من سقف المنطقة",
         "ceilingExceeded": "الطائرة تصعد فوق سقف المنطقة",
         "signalLost": "لا توجد إشارة من جهاز التتبع لأكثر من {value} ثانية",
-        "atzAltitudeWarning": "الطائرة فوق {value} قدم داخل منطقة المطار"
+        "atzAltitudeWarning": "الطائرة فوق {value} قدم داخل منطقة المطار",
+        "gpsFixLost": "جهاز التتبع يرسل بدون إشارة GPS"
       }
     }
   },

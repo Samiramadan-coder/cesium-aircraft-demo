@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const BASE = "/adminstration";
+const BASE = "/administration";
 
 const PAGES = [
   { key: "staff", href: BASE },
@@ -12,7 +12,7 @@ const PAGES = [
 ] as const;
 
 export default function PageSwitcher() {
-  const t = useTranslations("Adminstration");
+  const t = useTranslations("Administration");
   const pathname = usePathname();
   const router = useRouter();
 

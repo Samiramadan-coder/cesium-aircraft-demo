@@ -8,6 +8,7 @@ import type {
 import type { Alert } from "@/types/alerts";
 import type { Tracker } from "@/types/trackers";
 import type {
+  Aerodrome,
   LatLon,
   LiveTrackingSnapshot,
   TimelineEvent,
@@ -16,7 +17,8 @@ import type {
   TrailPoint,
 } from "@/types/tracking";
 
-import { isModelUrl, photoImageUrl } from "@/lib/aircraft/model-url";
+import { aircraftModelUrl, photoImageUrl } from "@/lib/aircraft/model-url";
+import { isExternallyPowered } from "@/lib/trackers/power";
 
 const METERS_PER_DEG_LAT = 111_320;
 const METERS_PER_NM = 1852;
@@ -82,33 +84,46 @@ export type TrackingDirectory = {
     string,
     Pick<
       LiveTrackingSnapshot["aircraft"][number],
-      "name" | "registration" | "type" | "photoUrl" | "pilotId"
+      "name" | "registration" | "type" | "photoUrl" | "photoType" | "pilotId"
     >
   >;
   /** Pilot name by pilot id. */
   pilots: Record<string, string>;
   /** Tracker model by aircraft id. */
   trackerModels: Record<string, string | null>;
+  /** Tracker power (aircraft supply or battery) by aircraft id. */
+  trackerPower: Record<string, { external: boolean; voltage: number | null }>;
 };
 
 export function toTrackingDirectory(
   snapshot: LiveTrackingSnapshot,
-  trackers: Pick<Tracker, "aircraftId" | "model">[] = [],
+  trackers: Pick<
+    Tracker,
+    "aircraftId" | "model" | "powerSource" | "powerVoltage" | "batteryPercent"
+  >[] = [],
 ): TrackingDirectory {
+  const linked = trackers.filter((tracker) => tracker.aircraftId);
   return {
     aircraft: Object.fromEntries(
       snapshot.aircraft.map(
-        ({ id, name, registration, type, photoUrl, pilotId }) => [
+        ({ id, name, registration, type, photoUrl, photoType, pilotId }) => [
           id,
-          { name, registration, type, photoUrl, pilotId },
+          { name, registration, type, photoUrl, photoType, pilotId },
         ],
       ),
     ),
     pilots: Object.fromEntries(snapshot.pilots.map((p) => [p.id, p.name])),
     trackerModels: Object.fromEntries(
-      trackers
-        .filter((tracker) => tracker.aircraftId)
-        .map((tracker) => [tracker.aircraftId, tracker.model]),
+      linked.map((tracker) => [tracker.aircraftId, tracker.model]),
+    ),
+    trackerPower: Object.fromEntries(
+      linked.map((tracker) => [
+        tracker.aircraftId,
+        {
+          external: isExternallyPowered(tracker),
+          voltage: tracker.powerVoltage,
+        },
+      ]),
     ),
   };
 }
@@ -130,7 +145,9 @@ export function toAircraftUpdate(
     details: {
       type: aircraft?.type,
       // A .glb "photo" is the aircraft's 3D model, not a picture.
-      photoUrl: photoImageUrl(aircraft?.photoUrl),
+      photoUrl: aircraftModelUrl(aircraft)
+        ? null
+        : photoImageUrl(aircraft?.photoUrl),
       pilotName: pilotId ? (directory.pilots[pilotId] ?? null) : null,
       status: position.status,
       heightAglFt: position.heightAglFt,
@@ -141,9 +158,10 @@ export function toAircraftUpdate(
       engineOn: position.engineOn,
       flightId: position.flightId,
       trackerModel: directory.trackerModels[position.aircraftId] ?? null,
+      trackerPower: directory.trackerPower[position.aircraftId] ?? null,
     },
     // The map shows its default model when this is undefined.
-    modelUrl: isModelUrl(aircraft?.photoUrl) ? aircraft.photoUrl : undefined,
+    modelUrl: aircraftModelUrl(aircraft),
     lat: position.lat,
     lng: position.lon,
     // Above mean sea level (GPS), e.g. ~890 ft on the 907 ft aerodrome.
@@ -153,6 +171,7 @@ export function toAircraftUpdate(
     verticalSpeed: position.verticalSpeedFpm,
     onGround: position.status === "onGround",
     timestamp: position.time,
+    afterGap: position.afterGap,
   };
 }
 
@@ -189,6 +208,13 @@ export function toLivePositions(snapshot: LiveTrackingSnapshot): LivePositions {
 export function toAirfieldLayout({
   aerodrome,
 }: LiveTrackingSnapshot): AirfieldLayout | null {
+  return aerodromeToAirfieldLayout(aerodrome);
+}
+
+/** An aerodrome (snapshot or `GET /v1/aerodrome`), in the shape the map draws. */
+export function aerodromeToAirfieldLayout(
+  aerodrome: Aerodrome | null | undefined,
+): AirfieldLayout | null {
   if (!aerodrome?.referencePoint) return null;
   return {
     icao: aerodrome.icao,
@@ -252,6 +278,7 @@ export function toAircraftTrail(points: TrailPoint[]): AircraftTrailPoint[] {
     altitude: point.altitudeFt,
     timestamp: point.time,
     status: point.status,
+    afterGap: point.afterGap,
   }));
 }
 

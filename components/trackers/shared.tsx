@@ -4,13 +4,17 @@ import {
   BatteryLow,
   BatteryMedium,
   Plane,
+  PlugZap,
 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { cn } from "cn";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { photoImageUrl } from "@/lib/aircraft/model-url";
+import { isExternallyPowered, type PowerInfo } from "@/lib/trackers/power";
 import type { TrackerStatus } from "@/types/trackers";
+
+export { isExternallyPowered };
 import type { TrackedAircraft } from "@/types/tracking";
 
 /** Shown for a missing value. */
@@ -92,6 +96,31 @@ export function SignalStrength({ value }: { value: number | null }) {
       </div>
       <span className="text-xs tabular-nums text-foreground-2">
         {format.number(value / 100, { style: "percent" })}
+      </span>
+    </div>
+  );
+}
+
+/** Battery level, or "External power 12.7 V" for externally powered trackers. */
+export function PowerLevel({ tracker }: { tracker: PowerInfo }) {
+  const t = useTranslations("Trackers.power");
+  const format = useFormatter();
+
+  if (!isExternallyPowered(tracker)) {
+    return <BatteryLevel value={tracker.batteryPercent} />;
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <PlugZap aria-hidden className="size-4 text-success" />
+      <span className="text-xs tabular-nums text-foreground-2">
+        {tracker.powerVoltage != null
+          ? t("externalVolts", {
+              value: format.number(tracker.powerVoltage, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+              }),
+            })
+          : t("external")}
       </span>
     </div>
   );

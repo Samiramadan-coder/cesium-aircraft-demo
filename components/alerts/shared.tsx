@@ -53,6 +53,15 @@ export function StatusBadge({ status }: { status: AlertStatus }) {
   );
 }
 
+/** "Capt. Daniel Reyes" already has the title: show it as it is. */
+const HAS_TITLE = /^(capt\.?|captain|الكابتن|كابتن)\s/i;
+
+/** The pilot's name with "Capt." in front, unless the name has a title already. */
+export function useCaptainName() {
+  const t = useTranslations("Alerts.table");
+  return (name: string) => (HAS_TITLE.test(name.trim()) ? name : t("captain", { name }));
+}
+
 export const userName = (user: AlertUser) =>
   typeof user === "string" ? user : user.name;
 

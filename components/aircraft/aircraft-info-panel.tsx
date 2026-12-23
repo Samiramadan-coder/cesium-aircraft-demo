@@ -61,6 +61,7 @@ const STATUS_DOT: Record<string, string> = {
   nearBoundary: "bg-amber-400",
   nearCeiling: "bg-amber-400",
   atzAltitudeWarning: "bg-amber-400",
+  gpsFixLost: "bg-amber-400",
   ceilingExceeded: "bg-red-500",
   outsideZone: "bg-red-500",
   signalLost: "bg-zinc-400",
@@ -296,6 +297,17 @@ export function AircraftInfoPanel({
             {trackingStatusLabel}
           </Badge>
         )}
+        {details?.gpsLost && (
+          // The position shown is the last one with a GPS fix.
+          <Badge
+            variant="outline"
+            className="w-fit gap-1.5 border-amber-400/50 text-amber-400"
+            title={t("gpsLostHint")}
+          >
+            <span className="size-1.5 rounded-full bg-amber-400" />
+            {t("gpsLost")}
+          </Badge>
+        )}
         {aircraftList.length > 1 && (
           // One scrollable row on phones, wrapped grid of chips from `sm` up.
           <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pt-1 sm:mx-0 sm:max-h-24 sm:flex-wrap sm:overflow-x-visible sm:overflow-y-auto sm:px-0 *:shrink-0">
@@ -427,11 +439,29 @@ export function AircraftInfoPanel({
                 className={secondary}
                 value={percent(details?.signalStrength)}
               />
-              <Field
-                label={t("fields.battery")}
-                className={secondary}
-                value={percent(details?.batteryPercent)}
-              />
+              {details?.trackerPower?.external ? (
+                // On aircraft power: the battery reads 0 %; show the supply.
+                <Field
+                  label={t("fields.power")}
+                  className={secondary}
+                  value={
+                    details.trackerPower.voltage != null
+                      ? t("units.volts", {
+                          value: format.number(details.trackerPower.voltage, {
+                            minimumFractionDigits: 1,
+                            maximumFractionDigits: 1,
+                          }),
+                        })
+                      : t("externalPower")
+                  }
+                />
+              ) : (
+                <Field
+                  label={t("fields.battery")}
+                  className={secondary}
+                  value={percent(details?.batteryPercent)}
+                />
+              )}
               <Field
                 label={t("fields.flight")}
                 className={cn("col-span-full", secondary)}
@@ -447,13 +477,12 @@ export function AircraftInfoPanel({
                 className={cn("col-span-full", secondary)}
                 value={
                   position
-                    ? t("units.utcTimeAgo", {
+                    ? t("units.localTimeAgo", {
                         time: format.dateTime(position.timestamp, {
                           hour: "2-digit",
                           minute: "2-digit",
                           second: "2-digit",
                           hourCycle: "h23",
-                          timeZone: "UTC",
                         }),
                         ago: format.relativeTime(position.timestamp, now),
                       })

@@ -122,3 +122,26 @@ export function getPrimaryZoneStatus(
   }
   return primary;
 }
+
+/**
+ * Whether a point is within a zone's outline (holes excluded), and how far it
+ * is from the nearest edge, meters. Altitude is not considered.
+ */
+export function zoneOutlineContains(
+  point: { lat: number; lng: number },
+  zone: FlightZone,
+) {
+  return locateInPolygon({ ...point, altitude: 0 }, zone);
+}
+
+/**
+ * Where a zone's label goes: its northernmost corner rather than its middle.
+ * Zones like the ATZ are centred on the aerodrome, so a label in the middle
+ * sat on top of the aerodrome, runway and aircraft labels.
+ */
+export function zoneLabelPoint(coordinates: FlightZone["coordinates"]) {
+  return coordinates.reduce(
+    (north, point) => (point.lat > north.lat ? point : north),
+    coordinates[0] ?? { lat: 0, lng: 0 },
+  );
+}

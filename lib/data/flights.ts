@@ -2,7 +2,7 @@ import "server-only";
 
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, NetworkError } from "@/lib/api/errors";
 import type {
   Flight,
   FlightEvents,
@@ -27,8 +27,18 @@ export const getFlightsSummary = () =>
 
 /** The flight and its track. An unknown id renders the route's `not-found`. */
 export async function getFlightReplay(id: string) {
+  // Long flights have thousands of points (fl-0226: 5,079), which the API
+  // can take longer than the default 15 s to build; a timeout or dropped
+  // connection is tried once more before the page shows its error.
+  const load = () =>
+    api.get<FlightReplay>(`${flightPath(id)}/replay`, { timeout: 45_000 });
   try {
-    return await api.get<FlightReplay>(`${flightPath(id)}/replay`);
+    try {
+      return await load();
+    } catch (error) {
+      if (!(error instanceof NetworkError)) throw error;
+      return await load();
+    }
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;

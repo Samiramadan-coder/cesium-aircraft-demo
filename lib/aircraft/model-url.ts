@@ -22,3 +22,16 @@ export function isModelUrl(url: string | null | undefined): url is string {
 export function photoImageUrl(url: string | null | undefined) {
   return url && !isModelUrl(url) ? url : null;
 }
+
+/**
+ * The aircraft's 3D model URL, if its "photo" is one: the API's photoType
+ * says so; older responses without it are judged by the file extension.
+ */
+export function aircraftModelUrl(
+  aircraft: { photoUrl: string | null; photoType?: string | null } | undefined,
+) {
+  if (!aircraft?.photoUrl) return undefined;
+  if (aircraft.photoType === "model") return aircraft.photoUrl;
+  if (aircraft.photoType === "image") return undefined;
+  return isModelUrl(aircraft.photoUrl) ? aircraft.photoUrl : undefined;
+}

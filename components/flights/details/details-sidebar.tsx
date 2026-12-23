@@ -6,30 +6,41 @@ import {
   PlaneTakeoff,
   Timer,
   TrendingUp,
-  TriangleAlert,
 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { cn } from "cn";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import type { Flight, FlightAlert } from "@/types/flights";
+import type { Flight } from "@/types/flights";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
-import { ComplianceBadge, EMPTY, useFlightType } from "../../engine-flight-hours/shared";
+import CorrectFlightDialog from "./correct-flight-dialog";
+import {
+  ComplianceBadge,
+  EMPTY,
+  normalizeCompliance,
+  useFlightType,
+} from "../../engine-flight-hours/shared";
 
 const cardClassName = "rounded-xl bg-card p-4 ring-1 ring-foreground/10";
 
 function Card({
   title,
+  action,
   className,
   children,
 }: {
   title?: string;
+  /** Next to the title, e.g. an edit button. */
+  action?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className={cn(cardClassName, className)}>
       {title && (
-        <h2 className="mb-3 text-sm font-semibold text-foreground">{title}</h2>
+        <div className="mb-3 flex min-h-7 items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          {action}
+        </div>
       )}
       {children}
     </section>
@@ -60,14 +71,16 @@ export default function DetailsSidebar({
   flight,
   aircraft,
   pilot,
-  alerts,
+  pilots,
 }: {
   flight: Flight;
   aircraft: TrackedAircraft | undefined;
   pilot: TrackedPilot | undefined;
-  alerts: FlightAlert[];
+  /** For choosing the flight's pilot. */
+  pilots: TrackedPilot[];
 }) {
   const t = useTranslations("Flights");
+  const compliance = normalizeCompliance(flight.compliance);
   const format = useFormatter();
   const flightType = useFlightType();
 
@@ -80,8 +93,6 @@ export default function DetailsSidebar({
     { key: "landing", value: flight.landingTime },
     { key: "engineShutdown", value: flight.engineShutdownTime },
   ] as const;
-
-  const sortedAlerts = [...alerts].sort((a, b) => a.triggeredAt - b.triggeredAt);
 
   return (
     <aside className="space-y-4">
@@ -101,7 +112,10 @@ export default function DetailsSidebar({
         </div>
       </Card>
 
-      <Card title={t("details.pilot")}>
+      <Card
+        title={t("details.pilot")}
+        action={<CorrectFlightDialog flight={flight} pilots={pilots} />}
+      >
         {flight.pilotId ? (
           <div className="flex items-center gap-3">
             <Avatar size="lg" className="after:border-border">
@@ -113,6 +127,14 @@ export default function DetailsSidebar({
               <p className="font-medium text-foreground">
                 {pilot?.name ?? flight.pilotId}
               </p>
+              {flight.pilotConfirmed === false && (
+                <p
+                  className="text-xs text-amber-500"
+                  title={t("details.pilotUnconfirmedHint")}
+                >
+                  {t("details.pilotUnconfirmed")}
+                </p>
+              )}
               {flight.bookingRef && (
                 <p className="text-xs text-foreground-2">{flight.bookingRef}</p>
               )}
@@ -132,7 +154,9 @@ export default function DetailsSidebar({
             minute: "2-digit",
           })}
         </p>
-        <p className="text-xs text-foreground-2">{flightType(flight.flightType)}</p>
+        <p className="text-xs text-foreground-2">
+          {flightType(flight.flightType)}
+        </p>
       </Card>
 
       <div className="grid grid-cols-2 gap-4">
@@ -140,26 +164,34 @@ export default function DetailsSidebar({
           icon={Timer}
           label={t("details.stats.flightTime")}
           value={t("table.minutesShort", {
-            value: format.number(flight.flightTimeMin, { maximumFractionDigits: 0 }),
+            value: format.number(flight.flightTimeMin, {
+              maximumFractionDigits: 0,
+            }),
           })}
         />
         <Stat
           icon={Gauge}
           label={t("details.stats.engineTime")}
           value={t("table.minutesShort", {
-            value: format.number(flight.engineTimeMin, { maximumFractionDigits: 0 }),
+            value: format.number(flight.engineTimeMin, {
+              maximumFractionDigits: 0,
+            }),
           })}
         />
         <Stat
           icon={TrendingUp}
           label={t("details.stats.maxAltitude")}
-          value={t("table.feet", { value: format.number(flight.maxAltitudeFt) })}
+          value={t("table.feet", {
+            value: format.number(flight.maxAltitudeFt),
+          })}
         />
         <Stat
           icon={MapPin}
           label={t("details.stats.distance")}
           value={t("table.nauticalMiles", {
-            value: format.number(flight.distanceNm, { maximumFractionDigits: 1 }),
+            value: format.number(flight.distanceNm, {
+              maximumFractionDigits: 1,
+            }),
           })}
         />
       </div>
@@ -180,60 +212,23 @@ export default function DetailsSidebar({
       </Card>
 
       <Card title={t("details.compliance.title")}>
-        <ComplianceBadge compliance={flight.compliance} />
+        <ComplianceBadge compliance={compliance} />
 
         <div
           className={cn(
             "mt-3 flex gap-2.5 rounded-lg bg-card-2/40 p-3 text-sm",
-            flight.compliance === "compliant" && "text-foreground-2",
-            flight.compliance === "warnings" && "text-primary",
-            flight.compliance === "violation" && "text-danger",
+            compliance === "compliant" && "text-foreground-2",
+            compliance === "warnings" && "text-primary",
+            compliance === "violation" && "text-danger",
           )}
         >
-          {flight.compliance === "compliant" ? (
+          {compliance === "compliant" ? (
             <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
           ) : (
             <CircleAlert className="mt-0.5 size-4 shrink-0" />
           )}
-          <p>{t(`details.compliance.${flight.compliance}`)}</p>
+          <p>{t(`details.compliance.${compliance}`)}</p>
         </div>
-
-        <h3 className="mt-4 mb-2 text-xs text-foreground-2">
-          {t("details.zoneEvents.title")}
-        </h3>
-        {sortedAlerts.length === 0 ? (
-          <p className="text-sm text-foreground">{t("details.zoneEvents.empty")}</p>
-        ) : (
-          <ul className="space-y-2.5">
-            {sortedAlerts.map((alert) => (
-              <li key={alert.id} className="flex gap-2.5 text-sm">
-                <TriangleAlert
-                  className={cn(
-                    "mt-0.5 size-4 shrink-0",
-                    alert.severity === "critical" ? "text-danger" : "text-primary",
-                  )}
-                />
-                <div className="min-w-0">
-                  <p className="text-foreground">{alert.title}</p>
-                  <p className="text-xs text-foreground-2">
-                    {time(alert.triggeredAt)}
-                    {alert.durationSec != null && (
-                      <>
-                        {" · "}
-                        {t("details.zoneEvents.duration", {
-                          value: format.number(alert.durationSec / 60, {
-                            maximumFractionDigits: 1,
-                          }),
-                        })}
-                      </>
-                    )}
-                    {alert.location && <> · {alert.location}</>}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
       </Card>
     </aside>
   );

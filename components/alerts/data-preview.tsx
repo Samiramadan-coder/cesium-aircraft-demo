@@ -21,7 +21,13 @@ import {
 import AlertMenu from "./alert-menu";
 import AlertSheet from "./alert-sheet";
 import LocationThumbnail from "./location-thumbnail";
-import { SeverityBadge, StatusBadge, useAlertType, userName } from "./shared";
+import {
+  SeverityBadge,
+  StatusBadge,
+  useAlertType,
+  userName,
+  useCaptainName,
+} from "./shared";
 
 const COLUMNS = [
   { key: "location" },
@@ -54,6 +60,7 @@ export default function DataPreview({
   const t = useTranslations("Alerts.table");
   const format = useFormatter();
   const alertType = useAlertType();
+  const captainName = useCaptainName();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   if (alerts.length === 0) {
@@ -154,7 +161,7 @@ export default function DataPreview({
                     </p>
                     {pilotName && (
                       <p className="text-xs text-foreground-2">
-                        {t("captain", { name: pilotName })}
+                        {captainName(pilotName)}
                       </p>
                     )}
                   </div>

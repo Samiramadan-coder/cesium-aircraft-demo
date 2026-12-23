@@ -28,6 +28,21 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // The administration pages used to be at the misspelt /adminstration.
+  async redirects() {
+    return [
+      {
+        source: "/:locale(en|ar)/adminstration/:path*",
+        destination: "/:locale/administration/:path*",
+        permanent: true,
+      },
+      {
+        source: "/adminstration/:path*",
+        destination: "/administration/:path*",
+        permanent: true,
+      },
+    ];
+  },
   experimental: {
     serverActions: {
       // Aircraft photos and 3D models are sent through server actions

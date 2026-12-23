@@ -14,7 +14,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Link } from "@/i18n/navigation";
-import type { Alert } from "@/types/alerts";
+import { SYSTEM_RESOLUTIONS, type Alert } from "@/types/alerts";
 import type {
   TrackedAircraft,
   TrackedPilot,
@@ -28,6 +28,7 @@ import {
   useAlertType,
   useDuration,
   userName,
+  useCaptainName,
 } from "./shared";
 
 const DATE_TIME = {
@@ -106,6 +107,7 @@ function Subject({
   zone: TrackedZone | undefined;
 }) {
   const t = useTranslations("Alerts");
+  const captainName = useCaptainName();
   const pilotName = pilot?.name ?? alert.pilotId;
 
   return (
@@ -129,9 +131,7 @@ function Subject({
           {aircraft?.registration ?? alert.aircraftId}
         </p>
         {pilotName && (
-          <p className="text-xs text-foreground-2">
-            {t("table.captain", { name: pilotName })}
-          </p>
+          <p className="text-xs text-foreground-2">{captainName(pilotName)}</p>
         )}
       </div>
 
@@ -152,6 +152,9 @@ function Subject({
     </Panel>
   );
 }
+
+/** Alerts measured in NM past the zone edge; the others in feet. */
+const BOUNDARY_TYPES = new Set(["nearBoundary", "outsideZone"]);
 
 /** The measurements recorded with the alert; missing ones are left out. */
 function Stats({ alert }: { alert: Alert }) {
@@ -186,12 +189,31 @@ function Stats({ alert }: { alert: Alert }) {
       value: duration(alert.durationSec),
     },
     alert.location && { key: "location" as const, value: alert.location },
+    (alert.occurrences ?? 0) > 1 && {
+      key: "occurrences" as const,
+      value: t("timesCrossed", { count: alert.occurrences! }),
+    },
+    alert.maxExcess != null && {
+      key: "maxExcess" as const,
+      value: BOUNDARY_TYPES.has(alert.type)
+        ? t("nauticalMiles", {
+            value: format.number(alert.maxExcess, { maximumFractionDigits: 2 }),
+          })
+        : feet(alert.maxExcess),
+      tone: "text-danger",
+    },
   ].filter((stat) => !!stat);
 
-  if (stats.length === 0) return null;
+  if (stats.length === 0 && !alert.retroactive) return null;
 
   return (
     <div className="grid grid-cols-2 gap-3">
+      {alert.retroactive && (
+        <Panel className="col-span-2 text-xs text-foreground-2">
+          <p className="font-semibold text-foreground">{t("retroactive")}</p>
+          <p className="mt-1">{t("retroactiveHint")}</p>
+        </Panel>
+      )}
       {stats.map((stat) => (
         <Panel key={stat.key}>
           <p className="text-xs text-foreground-2">{t(`stats.${stat.key}`)}</p>
@@ -241,7 +263,11 @@ function Timeline({ alert }: { alert: Alert }) {
       key: "resolved",
       title: alert.resolvedBy
         ? t("timeline.resolvedBy", { name: userName(alert.resolvedBy) })
-        : t("timeline.resolved"),
+        : (SYSTEM_RESOLUTIONS as readonly string[]).includes(
+              alert.resolution ?? "",
+            )
+          ? t("timeline.resolvedAutomatically")
+          : t("timeline.resolved"),
       at: alert.resolvedAt,
       note: [resolution, alert.resolutionNote].filter(Boolean).join(" — "),
       dot: "bg-success",

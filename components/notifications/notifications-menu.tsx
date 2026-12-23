@@ -14,6 +14,17 @@ export const SEVERITY_ICON = {
   info: { Icon: Info, className: "text-foreground-2" },
 } as const;
 
+/**
+ * A notification's text. The API has sent alert notifications with an empty
+ * message; those read "Warning alert" / "Critical alert" instead of nothing.
+ */
+export function useNotificationMessage() {
+  const t = useTranslations("Header.notificationFallback");
+  return (item: AppNotification) =>
+    item.message?.trim() ||
+    t(item.severity === "critical" || item.severity === "info" ? item.severity : "warning");
+}
+
 /** Bell with an unread dot; opens the latest notifications. */
 export function NotificationsMenu() {
   const t = useTranslations("Header");
@@ -81,6 +92,7 @@ export function NotificationsMenu() {
 
 function NotificationRow({ item }: { item: AppNotification }) {
   const t = useTranslations("Header");
+  const message = useNotificationMessage();
   const format = useFormatter();
   // Re-renders every minute so "2 min ago" stays right while the menu is open
   const now = useNow({ updateInterval: 60_000 });
@@ -95,7 +107,7 @@ function NotificationRow({ item }: { item: AppNotification }) {
       <Icon className={cn("mt-0.5 size-4 shrink-0", className)} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className={cn("block text-sm", unread ? "font-medium" : "text-foreground-2")}>
-          {item.message}
+          {message(item)}
         </span>
         <time
           dateTime={new Date(item.createdAt).toISOString()}

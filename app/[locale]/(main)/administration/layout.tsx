@@ -1,4 +1,4 @@
-import PageSwitcher from "@/components/adminstration/page-switcher";
+import PageSwitcher from "@/components/administration/page-switcher";
 import AccessDenied from "@/components/auth/access-denied";
 import { hasPermission } from "@/lib/auth/current-user";
 

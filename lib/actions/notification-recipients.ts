@@ -12,7 +12,7 @@ export async function addNotificationRecipient(
     api.post<unknown>("/v1/notification-recipients", payload),
   );
   if (result.ok) {
-    revalidatePath("/[locale]/(main)/adminstration/alert-recepient", "page");
+    revalidatePath("/[locale]/(main)/administration/alert-recepient", "page");
   }
   return result;
 }

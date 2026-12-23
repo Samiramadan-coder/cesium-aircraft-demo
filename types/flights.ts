@@ -20,6 +20,11 @@ export type Flight = {
   aircraftId: string;
   aircraftType: string;
   pilotId: string | null;
+  /**
+   * false while the pilot is only the aircraft's default one, until
+   * operations confirm it (ET-25). Older responses leave it out.
+   */
+  pilotConfirmed?: boolean;
   flightType: string;
   bookingRef: string | null;
   state: string;
@@ -37,6 +42,24 @@ export type Flight = {
   hobbsEnd: number;
   events: FlightEvent[];
   route: LatLon[];
+};
+
+/** Flight types the API accepts; navigation and test since ET-25. */
+export const FLIGHT_TYPES = [
+  "training",
+  "navigation",
+  "checkride",
+  "rental",
+  "trialFlight",
+  "test",
+  "groundRun",
+] as const;
+
+/** Body of `PATCH /v1/tracking/flights/{flight}`; null pilotId unconfirms the pilot. */
+export type CorrectFlightPayload = {
+  pilotId?: string | null;
+  flightType?: string;
+  bookingRef?: string | null;
 };
 
 /** Laravel paginator envelope. */
@@ -72,11 +95,26 @@ export type ReplayPoint = {
   engineOn: boolean;
   status: string;
   distanceFromOmefNm: number;
+  /** More than 10 s since the previous point: don't join the line across. */
+  afterGap?: boolean;
+};
+
+/** A gap over 10 s between engine start and shutdown. */
+export type ReplayGap = {
+  /** Epoch ms of the last fix before the gap. */
+  from: number;
+  /** Epoch ms of the first fix after it. */
+  to: number;
+  durationSec: number;
+  /** gpsLost: reported without a GPS fix; noData: nothing received. */
+  reason: "gpsLost" | "noData" | (string & {});
 };
 
 export type FlightReplay = {
   flight: Flight;
   points: ReplayPoint[];
+  /** Missing at least on older API versions. */
+  gaps?: ReplayGap[];
 };
 
 export type FlightAlert = {

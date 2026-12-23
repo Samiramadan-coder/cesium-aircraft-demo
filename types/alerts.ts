@@ -55,13 +55,30 @@ export type Alert = {
   /** e.g. "falseAlarm" */
   resolution: string | null;
   resolutionNote: string | null;
+  /**
+   * Times the limit was crossed in this episode: crossing it again within
+   * 120 s continues the same alert (ET-24). Older responses leave it out.
+   */
+  occurrences?: number;
+  /** Worst value past the limit in this episode: feet or NM by type. */
+  maxExcess?: number | null;
+  /**
+   * Found in records uploaded late after a coverage gap: kept for history
+   * and compliance, never sent by SMS, email or realtime.
+   */
+  retroactive?: boolean;
 };
 
-/**
- * `resolution` values for `POST …/resolve`. Only `pilotCorrected` is
- * confirmed by the API docs; `falseAlarm` matches the design.
- */
-export const ALERT_RESOLUTIONS = ["pilotCorrected", "falseAlarm"] as const;
+/** Set by the system when an alert ends by itself (ET-24); not for POST …/resolve. */
+export const SYSTEM_RESOLUTIONS = ["conditionCleared", "dataDelayed"] as const;
+
+/** `resolution` values an operator may send to `POST …/resolve` (API docs, ET-24). */
+export const ALERT_RESOLUTIONS = [
+  "pilotCorrected",
+  "falseAlarm",
+  "zoneAdjusted",
+  "other",
+] as const;
 export type AlertResolution = (typeof ALERT_RESOLUTIONS)[number];
 
 // POST /v1/tracking/alerts/{id}/acknowledge

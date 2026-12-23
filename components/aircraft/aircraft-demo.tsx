@@ -18,8 +18,9 @@ import type {
 } from "@/types/tracking";
 
 import dynamic from "next/dynamic";
+import type { AircraftMapLabels } from "@/components/aircraft/aircraft-map";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   isActiveAlert,
@@ -37,6 +38,7 @@ import {
 import { eventColor, findTrailPoint, isMapEvent } from "@/lib/aircraft/events";
 import { useEventLabel } from "@/components/aircraft/aircraft-events";
 import { getPrimaryZoneStatus } from "@/lib/aircraft/zones";
+import { isValidFix } from "@/lib/aircraft/motion";
 import { FALCON_AIRPORT } from "@/lib/aircraft/flight-zones";
 import { AircraftControls } from "@/components/aircraft/aircraft-controls";
 import { MapNavControls } from "@/components/aircraft/map-nav-controls";
@@ -192,7 +194,7 @@ export function AircraftDemo({
   // Single entry point for tracking data: snapshot, polling and realtime.
   const updateAircraft = useCallback(
     (update: AircraftUpdate) => {
-      const { id, lat, lng, altitude, speed, heading } = update;
+      const { id, altitude, speed } = update;
       const known = aircraftById.current.get(id);
       // Polling returns the same position until the tracker reports again,
       // and realtime may repeat one around a reconnect.
@@ -205,6 +207,10 @@ export function AircraftDemo({
         return;
       }
       mapApi?.updateAircraft(update);
+      // No GPS fix: the tracker repeats the last lat/lon with altitude 0.
+      // Keep showing the last good position, marked as GPS lost.
+      const gpsLost = !isValidFix({ altitudeFt: altitude });
+      const shown = gpsLost && known ? known.currentPosition : update;
       const aircraft: Aircraft = {
         id,
         name: update.name ?? known?.name ?? id,
@@ -215,16 +221,19 @@ export function AircraftDemo({
               ...update.details,
               trackerModel:
                 update.details.trackerModel ?? known?.details?.trackerModel,
+              trackerPower:
+                update.details.trackerPower ?? known?.details?.trackerPower,
+              gpsLost,
             }
-          : known?.details,
+          : known?.details && { ...known.details, gpsLost },
         modelUrl: update.modelUrl ?? known?.modelUrl,
         modelScale: update.modelScale ?? known?.modelScale,
         currentPosition: {
-          lat,
-          lng,
-          altitude,
-          speed,
-          heading,
+          lat: shown.lat,
+          lng: shown.lng,
+          altitude: shown.altitude,
+          speed: gpsLost ? 0 : speed,
+          heading: shown.heading,
           timestamp: update.timestamp ?? Date.now(),
         },
       };
@@ -406,6 +415,30 @@ export function AircraftDemo({
     );
   }, [mapApi, selectedEvents, eventPositions, eventLabel, currentFlightId]);
 
+  // Drawn on the map itself; memoized so the map keeps the same object.
+  const format = useFormatter();
+  const mapLabels = useMemo<AircraftMapLabels>(
+    () => ({
+      gpsLost: t("map.gpsLost"),
+      loading: t("map.loading"),
+      // "12 s", "5 min", "3 hr", "2 days": the feed may have stopped long ago.
+      dataAge: (seconds) => {
+        const [value, unit] =
+          seconds < 120
+            ? [seconds, "second"]
+            : seconds < 7_200
+              ? [Math.round(seconds / 60), "minute"]
+              : seconds < 172_800
+                ? [Math.round(seconds / 3_600), "hour"]
+                : [Math.round(seconds / 86_400), "day"];
+        return t("map.dataAge", {
+          age: format.number(value, { style: "unit", unit, unitDisplay: "short" }),
+        });
+      },
+    }),
+    [t, format],
+  );
+
   const showEvent = useCallback(
     (event: AircraftEvent) => {
       const point = eventPositions.get(event.id);
@@ -428,6 +461,8 @@ export function AircraftDemo({
         selectedAircraftId={selectedAircraftId}
         cameraMode={cameraMode}
         paused={paused}
+        labels={mapLabels}
+        staleAfterS={signalLossTimeoutSec}
         onSelectAircraft={selectAircraft}
         onReady={setMapApi}
       />

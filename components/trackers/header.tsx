@@ -3,15 +3,19 @@ import { useFormatter, useTranslations } from "next-intl";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/auth/permissions-provider";
-import type { FirmwareVersion, KPIS } from "@/types/trackers";
+import type { FirmwareVersion, KPIS, Tracker } from "@/types/trackers";
+import { isExternallyPowered } from "./shared";
 import FirmwareVersions from "./firmware-versions";
 import TrackerForm from "./tracker-form";
 
 export default function Header({
   kpis,
+  trackers,
   firmwareVersions,
 }: {
   kpis: KPIS;
+  /** All trackers, to leave those on aircraft power out of the battery average. */
+  trackers: Tracker[];
   /** Latest release per model; also the model list for the add form. */
   firmwareVersions: FirmwareVersion[];
 }) {
@@ -20,6 +24,22 @@ export default function Header({
 
   const percent = (value: number) =>
     format.number(value / 100, { style: "percent", maximumFractionDigits: 0 });
+
+  // The API averages every tracker, so externally powered ones (0 %) pull
+  // it down; average only the ones that really run on a battery.
+  const onBattery = trackers.filter(
+    (tracker) =>
+      !isExternallyPowered(tracker) && tracker.batteryPercent != null,
+  );
+  const avgBattery =
+    onBattery.length > 0
+      ? percent(
+          onBattery.reduce((sum, item) => sum + (item.batteryPercent ?? 0), 0) /
+            onBattery.length,
+        )
+      : trackers.length > 0
+        ? t("power.external")
+        : percent(kpis.avgBattery);
 
   const cards = [
     { key: "total", value: format.number(kpis.total) },
@@ -31,7 +51,7 @@ export default function Header({
     },
     { key: "notInstalled", value: format.number(kpis.notInstalled) },
     { key: "avgSignal", value: percent(kpis.avgSignal) },
-    { key: "avgBattery", value: percent(kpis.avgBattery) },
+    { key: "avgBattery", value: avgBattery },
     {
       key: "firmwareOutdated",
       value: format.number(kpis.firmwareOutdated),

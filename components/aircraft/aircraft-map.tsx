@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 // Types only: the Cesium runtime is the prebuilt bundle served from
 // public/cesium (see loadCesium), so Next.js never has to bundle it.
 import type * as CesiumModule from "cesium";
@@ -22,45 +22,77 @@ import {
   loadCesium,
 } from "@/lib/aircraft/cesium";
 import { groundedModelUrl } from "@/lib/aircraft/glb-ground";
-import { createTextImage } from "@/lib/aircraft/text-image";
-import { getAircraftZoneState } from "@/lib/aircraft/zones";
-
-// Used for aircraft without a `modelUrl`, and when theirs fails to load.
-const DEFAULT_AIRCRAFT_MODEL_URL = "/models/aircraft.glb";
+import {
+  createGroundModel,
+  northWestUpFrame as createNorthWestUpFrame,
+  velocityVector,
+  hermiteVelocity,
+} from "@/lib/aircraft/ground";
+import {
+  DEFAULT_AIRCRAFT_MODEL_URL,
+  DEFAULT_MODEL_SETTINGS,
+  type ModelSettings,
+  PROPELLER_NODE,
+  modelSettingsFor,
+} from "@/lib/aircraft/model-settings";
+import {
+  FPM_TO_MPS,
+  MAX_GAP_S,
+  MIN_FIX_INTERVAL_MS,
+  MIN_HEADING_SPEED_KT,
+  createAltitudeSmoother,
+  createAttitudeFilter,
+  createGroundStateFilter,
+  curveSpeedMps,
+  isValidFix,
+} from "@/lib/aircraft/motion";
+import {
+  cachedTextImage,
+  createTextImage,
+  type TextImage,
+} from "@/lib/aircraft/text-image";
+import {
+  getAircraftZoneState,
+  zoneLabelPoint,
+  zoneOutlineContains,
+} from "@/lib/aircraft/zones";
+import { attachSceneLighting } from "@/lib/aircraft/lighting";
+import { addModelLights, loadModelPoints, type ModelPoints } from "@/lib/aircraft/model-lights";
 
 // Smooth playback: each aircraft is drawn a little in the past, so there is
 // always a "next" position to move toward instead of stopping and jumping.
 // How far back is learned per aircraft from how late its positions arrive
 // (tracker interval + polling + network), within these bounds, seconds.
+// With 1 s fixes this settles at about 2.5–3 s behind real time.
 const MIN_DELAY_S = 1;
-const INITIAL_DELAY_S = 4;
+const INITIAL_DELAY_S = 3;
 const MAX_DELAY_S = 30;
 /** Added to the measured need, seconds. */
-const DELAY_MARGIN_S = 1.5;
+const DELAY_MARGIN_S = 1;
 /** Share of the gap closed per position when the feed gets faster. */
 const DELAY_DECAY = 0.05;
 /** How fast the delay may change: playback runs at 1 ± this rate. */
 const DELAY_RATE = 0.3;
-/** Positions further apart than this are not interpolated (signal lost). */
-const MAX_GAP_S = 120;
 
-/** Below this ground speed the reported heading is noise; keep the last one. */
-const MIN_HEADING_SPEED_KT = 3;
-const MAX_PITCH_DEG = 20;
-const MAX_ROLL_DEG = 40;
-const KNOTS_TO_MPS = 0.514444;
-const FPM_TO_MPS = 0.00508;
-const GRAVITY = 9.81;
+/** The drawn position is tagged with its age past this, and red past the next. */
+const DATA_AGE_NOTICE_S = 5;
+const DATA_AGE_ALERT_S = 30;
+/** The line down to the ground is drawn above this height. */
+const DROP_LINE_MIN_AGL_FT = 15;
+/**
+ * No fix for this long (when the backend sends no signal-loss timeout): the
+ * aircraft is drawn as a ghost at its last known position, so one held in
+ * the air after the signal was lost doesn't look like it is hovering.
+ */
+const DEFAULT_STALE_AFTER_S = 60;
+/** Data-age tag background: late, and very late. */
+const DATA_AGE_BACKGROUND = "rgba(180, 83, 9, 0.85)";
+const DATA_AGE_ALERT_BACKGROUND = "rgba(220, 38, 38, 0.9)";
+const GPS_LOST_COLOR = "#fbbf24";
 
-/** Aircraft this close to the aerodrome never go below its surface. */
-const AERODROME_RADIUS_M = 5_000;
-/** Lifts the model so its wheels sit on the runway. */
-const GROUND_CLEARANCE_M = 0.8;
 /** Markers estimated lower than this above the surface are put on it:
  * GPS height near the ground is meters off. */
 const MARKER_GROUND_SNAP_M = 15;
-/** Give up measuring the ground (tiles still loading) after this long. */
-const GROUND_SAMPLE_TIMEOUT_MS = 10_000;
 
 // Overview camera (initial view and Reset): distance from the centre of the
 // flight area and downward tilt.
@@ -86,48 +118,25 @@ const NUDGE_EASE_TIME_S = 0.12;
 const MIN_ZOOM_DISTANCE_M = 30;
 const MAX_ZOOM_DISTANCE_M = 2_000_000;
 
-// Real sunlight and shadows by day; at night the scene is lit from the
-// camera instead, so the aircraft stays visible.
-const DAYLIGHT_MIN_SUN_ELEVATION_DEG = 4;
-const LIGHTING_CHECK_INTERVAL_S = 60;
-/** Shadows are drawn up to this far from the camera, meters. */
-const SHADOW_DISTANCE_M = 2_000;
-
 /** Propeller turn rate while the engine runs, radians per second. Slower
  * than real (which would strobe at 60 fps), but reads as spinning. */
 const PROPELLER_RAD_PER_S = 14;
-/** Node every bundled model has; its local X axis is the propeller shaft. */
-const PROPELLER_NODE = "propeller";
 
-type ModelSettings = {
-  /** Size multiplier; an aircraft's own `modelScale` takes precedence. */
-  scale: number;
-  /** Keeps the aircraft visible from far away; true scale up close. */
-  minimumPixelSize: number;
-  maximumScale: number;
-  // Degrees added to the reported attitude. Model files are normalized to
-  // nose along glTF +Z (which Cesium flies forward) by
-  // scripts/normalize-model.mjs, so these stay 0; prefer normalizing a new
-  // model over setting them.
-  headingOffset: number;
-  pitchOffset: number;
-  rollOffset: number;
+/** Text the map draws itself, in the page's language. */
+export type AircraftMapLabels = {
+  /** On the aircraft while its tracker has no GPS fix. */
+  gpsLost: string;
+  /** "Data 12 s old". */
+  dataAge: (seconds: number) => string;
+  /** Over the map until the 3D world around the aerodrome has loaded. */
+  loading: string;
 };
 
-const DEFAULT_MODEL_SETTINGS: ModelSettings = {
-  scale: 1,
-  minimumPixelSize: 72,
-  maximumScale: 4000,
-  headingOffset: 0,
-  pitchOffset: 0,
-  rollOffset: 0,
+const DEFAULT_LABELS: AircraftMapLabels = {
+  gpsLost: "GPS lost",
+  dataAge: (seconds) => `Data ${seconds} s old`,
+  loading: "Loading 3D map…",
 };
-
-// Per-model overrides of the defaults above, keyed by model URL. Normally
-// empty: fix a model's size or orientation in the file with
-// `npm run normalize-model` instead. Sources and licenses
-// of the model files are listed in public/models/CREDITS.md.
-const MODEL_SETTINGS: Record<string, Partial<ModelSettings>> = {};
 
 type AircraftTrack = {
   entity: CesiumModule.Entity;
@@ -149,7 +158,21 @@ type AircraftTrack = {
   /** First and newest sample; playback never leaves this range. */
   firstSample: CesiumModule.JulianDate;
   lastSample: CesiumModule.JulianDate;
-  lastRoll: number;
+  /** Ground / air as drawn, decided from speed and height (see motion.ts). */
+  groundState: ReturnType<typeof createGroundStateFilter>;
+  /** Smoothed altitude and climb rate in the air. */
+  altitude: ReturnType<typeof createAltitudeSmoother>;
+  attitude: ReturnType<typeof createAttitudeFilter>;
+  /** The tracker reports without a GPS fix: the last good position is held. */
+  gpsLost: boolean;
+  /** Label under the model with the age of the drawn position. */
+  ageEntity: CesiumModule.Entity;
+  /** "GPS lost" under the callsign label. */
+  gpsLostEntity: CesiumModule.Entity;
+  /** Vertical line from the aircraft down to the ground. */
+  dropLineEntity: CesiumModule.Entity;
+  /** Height above the aerodrome of the newest fix, feet. */
+  lastAglFt: number | undefined;
   /**
    * Start of the flight in progress: the drawn path begins there. null when
    * not flying (no path), undefined when unknown (the last hour).
@@ -159,7 +182,17 @@ type AircraftTrack = {
   modelUrl: string | undefined;
   modelScale: number | undefined;
   modelSettings: ModelSettings;
+  /** Lights and propeller in the model, once read from its file. */
+  modelPoints: ModelPoints | null;
+  removeLights: () => void;
   lastPoint: CesiumModule.Cartesian3;
+  /**
+   * The live route up to each signal gap, frozen as polylines, and the
+   * dashed lines across the gaps: the path entity starts again after one.
+   */
+  gapEntities: CesiumModule.Entity[];
+  /** Where the path entity starts, after the latest gap; null if none. */
+  pathStart: CesiumModule.JulianDate | null;
   lastHeading: number;
   lastReport: AircraftUpdate | undefined;
 };
@@ -171,9 +204,17 @@ type ZoneRecord = {
   entity: CesiumModule.Entity;
   /** Aircraft currently inside or approaching this zone, by aircraft id. */
   aircraftStates: Map<string, "inside" | "approaching">;
+  /** Fill for the zone's alert state, before the camera fade. */
+  baseFill: CesiumModule.Color;
+  /** Fill drawn: baseFill, made fainter while the camera is in or near. */
   fill: CesiumModule.Color;
   outline: CesiumModule.Color;
+  /** Where the camera is relative to the zone. */
+  view: ZoneCameraView;
 };
+
+/** The camera inside a zone, near it, or away from it. */
+type ZoneCameraView = "inside" | "near" | "away";
 
 const ZONE_COLORS: Record<NonNullable<FlightZone["type"]>, string> = {
   normal: "#34d399",
@@ -187,6 +228,29 @@ const ZONE_FILL_ALPHA: Record<ZoneAlert, number> = {
   inside: 0.4,
 };
 
+/**
+ * Most a zone fill may show while the camera is inside it or near it: a
+ * tinted volume around the camera would color the whole view.
+ */
+const ZONE_CAMERA_ALPHA: Record<ZoneCameraView, number> = {
+  inside: 0.03,
+  near: 0.08,
+  away: 1,
+};
+/** Closer than this to a zone's walls, floor or ceiling is near, meters. */
+const ZONE_NEAR_M = 300;
+
+/** The follow camera never looks at a point further below the aerodrome than this, meters. */
+const CHASE_MAX_BELOW_GROUND_M = 20;
+
+/** The map is shown once the 3D tiles stay loaded this many frames in a row... */
+const LOADED_FRAMES = 10;
+/** ...or after this long, whatever has loaded. */
+const LOAD_TIMEOUT_MS = 12_000;
+
+/** Dashed line across a signal gap: GPS lost, or nothing received. */
+const GAP_COLORS = { gpsLost: "#fbbf24", noData: "#a3a3a3" } as const;
+
 /** A longer gap between two trail points (lost signal) breaks the line. */
 const TRAIL_GAP_MS = 60_000;
 
@@ -195,6 +259,7 @@ const TRAIL_STATUS_COLORS: Record<string, string> = {
   nearBoundary: "#fbbf24",
   nearCeiling: "#fbbf24",
   atzAltitudeWarning: "#fbbf24",
+  gpsFixLost: "#fbbf24",
   ceilingExceeded: "#f87171",
   outsideZone: "#f87171",
 };
@@ -213,69 +278,37 @@ function createAircraftScene(
   center: { lat: number; lng: number },
   googleMapsApiKey: string | undefined,
   onSelect: (id: string) => void,
+  onLoaded: () => void,
 ) {
   const viewer = createViewer(Cesium, container, googleMapsApiKey);
   const { scene, clock, camera } = viewer;
 
-  // At night the scene is lit from the camera so the aircraft is never in
-  // the dark; by day the real sun lights it and it casts a shadow (below).
-  const light = new Cesium.DirectionalLight({ direction: camera.directionWC });
-  scene.light = light;
-  const sunLight = new Cesium.SunLight();
-  scene.shadowMap.maximumDistance = SHADOW_DISTANCE_M;
-  scene.shadowMap.softShadows = true;
-  scene.shadowMap.darkness = 0.45;
-  scene.shadowMap.size = 2048;
-
-  const flightAreaUp = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(
-    Cesium.Cartesian3.fromDegrees(center.lng, center.lat),
-  );
-  /** How high the sun stands over the flight area at `time`, degrees. */
-  function sunElevation(time: CesiumModule.JulianDate) {
-    const toFixed =
-      Cesium.Transforms.computeIcrfToFixedMatrix(time) ??
-      Cesium.Transforms.computeTemeToPseudoFixedMatrix(time);
-    const sun = Cesium.Matrix3.multiplyByVector(
-      toFixed,
-      Cesium.Simon1994PlanetaryPositions.computeSunPositionInEarthInertialFrame(
-        time,
-      ),
-      new Cesium.Cartesian3(),
-    );
-    Cesium.Cartesian3.normalize(sun, sun);
-    return Cesium.Math.toDegrees(
-      Math.asin(Cesium.Cartesian3.dot(sun, flightAreaUp)),
-    );
-  }
-
-  let lightingCheckedAt: CesiumModule.JulianDate | undefined;
-  const removeLightingListener = scene.preRender.addEventListener(() => {
-    const time = clock.currentTime;
-    if (
-      lightingCheckedAt &&
-      Math.abs(Cesium.JulianDate.secondsDifference(time, lightingCheckedAt)) <
-        LIGHTING_CHECK_INTERVAL_S
-    ) {
-      return;
+  // The map is shown once the 3D world in view has loaded (the tiles stay
+  // loaded for a few frames in a row), or after a timeout.
+  let loadedFrames = 0;
+  let loadedReported = false;
+  const loadStartedAt = performance.now();
+  const removeLoadedListener = scene.postRender.addEventListener(() => {
+    if (loadedReported) return;
+    let tilesLoaded = scene.globe.show ? scene.globe.tilesLoaded : false;
+    for (let i = 0; i < scene.primitives.length; i++) {
+      const primitive = scene.primitives.get(i);
+      if (primitive instanceof Cesium.Cesium3DTileset) tilesLoaded = primitive.tilesLoaded;
     }
-    lightingCheckedAt = Cesium.JulianDate.clone(time);
-    const daylight = sunElevation(time) > DAYLIGHT_MIN_SUN_ELEVATION_DEG;
-    scene.light = daylight ? sunLight : light;
-    viewer.shadows = daylight;
+    loadedFrames = tilesLoaded ? loadedFrames + 1 : 0;
+    if (loadedFrames >= LOADED_FRAMES || performance.now() - loadStartedAt > LOAD_TIMEOUT_MS) {
+      loadedReported = true;
+      onLoaded();
+    }
   });
-  const removeLightListener = scene.preRender.addEventListener(() => {
-    light.direction = Cesium.Cartesian3.clone(
-      camera.directionWC,
-      light.direction,
-    );
-  });
+
+  // Sunlight and shadows by day, light from the camera at night.
+  const removeLighting = attachSceneLighting(Cesium, viewer, center);
 
   // Local frame with X = north, Y = west, Z = up, so heading 0 points the
   // model's nose north and positive heading turns clockwise (compass convention).
-  const northWestUpFrame = Cesium.Transforms.localFrameToFixedFrameGenerator(
-    "north",
-    "west",
-  );
+  const northWestUpFrame = createNorthWestUpFrame(Cesium);
+  let labels = DEFAULT_LABELS;
 
   // --- Time -------------------------------------------------------------
   // The clock shows real time, corrected for this computer's clock being off
@@ -334,106 +367,41 @@ function createAircraftScene(
     return shifted;
   }
 
-  // --- Height ------------------------------------------------------------
-  // Tracker altitudes are above mean sea level; Cesium heights are above the
-  // WGS84 ellipsoid. The difference (geoid height, about -30 m in the UAE) is
-  // measured at the aerodrome: map ground height minus published elevation.
-  let seaLevelOffsetM = 0;
-  let aerodrome: { center: CesiumModule.Cartesian3; groundM: number } | null =
-    null;
-  const surfaceScratch = new Cesium.Cartesian3();
-
-  /** Cesium height (meters) for a reported altitude (feet AMSL). */
-  function toHeight(
-    lat: number,
-    lng: number,
-    altitudeFt: number,
-    onGround = false,
-  ) {
-    const height = altitudeFt * FEET_TO_METERS + seaLevelOffsetM;
-    if (!aerodrome) return height;
-    const surface = Cesium.Cartesian3.fromDegrees(
-      lng,
-      lat,
-      0,
-      undefined,
-      surfaceScratch,
+  /** Whole seconds between real time and the moment an aircraft is drawn at. */
+  function dataAgeS(track: AircraftTrack) {
+    return Math.floor(
+      Cesium.JulianDate.secondsDifference(
+        clock.currentTime,
+        playbackTime(track, clock.currentTime),
+      ),
     );
-    if (
-      Cesium.Cartesian3.distance(surface, aerodrome.center) > AERODROME_RADIUS_M
-    ) {
-      return height;
-    }
-    // GPS altitude is a few meters off: keep aircraft on, not under, the
-    // runway, and put those reported on the ground exactly on it.
-    const ground = aerodrome.groundM + GROUND_CLEARANCE_M;
-    return onGround ? ground : Math.max(height, ground);
   }
-
+  const gpsLostColor = Cesium.Color.fromCssColorString(GPS_LOST_COLOR);
+  let staleAfterS = DEFAULT_STALE_AFTER_S;
+  /** Billboard image and size for text drawn by createTextImage. */
+  const textBillboard = (get: () => TextImage) => ({
+    image: new Cesium.CallbackProperty(() => get().canvas, false),
+    width: new Cesium.CallbackProperty(() => get().width, false),
+    height: new Cesium.CallbackProperty(() => get().height, false),
+  });
+  /** Whether an aircraft's drawn position is its last known one, long ago. */
+  const isStale = (track: AircraftTrack) => dataAgeS(track) > staleAfterS;
+  const ghostColor = Cesium.Color.fromCssColorString("#cbd5e1").withAlpha(0.75);
   /**
-   * Height (meters above the ellipsoid) of the ground or whatever stands on
-   * it in the 3D world, at its most detailed; undefined if not loaded yet.
-   * Our own drawings (zones, aircraft, routes) are not measured.
+   * Held in the air at its last known position: drawn lightly see-through,
+   * so it doesn't look like it is hovering. Parked aircraft with old data
+   * are normal and keep their colours.
    */
-  async function sampleGround(lat: number, lng: number) {
-    const point = Cesium.Cartographic.fromDegrees(lng, lat);
-    try {
-      if (!scene.globe.show) {
-        // Google 3D Tiles: terrain is part of the tileset.
-        const [sampled] = await scene.sampleHeightMostDetailed(
-          [point],
-          viewer.entities.values,
-        );
-        return sampled?.height;
-      }
-      if (viewer.terrainProvider instanceof Cesium.EllipsoidTerrainProvider) {
-        return undefined; // World Terrain still loading
-      }
-      const [sampled] = await Cesium.sampleTerrainMostDetailed(
-        viewer.terrainProvider,
-        [point],
-      );
-      return sampled.height;
-    } catch {
-      return undefined;
-    }
-  }
+  const isGhost = (track: AircraftTrack) =>
+    isStale(track) &&
+    (track.ground.getValue(playbackTime(track, clock.currentTime)) ?? 1) < 0.5;
 
-  /** Measures the ground at the aerodrome; resolves when done or given up. */
-  async function measureGround(layout: AirfieldLayout | null) {
-    if (!layout) return;
-    const { lat, lng } = layout.referencePoint;
-    // The 3D world is a meter or several off from point to point (here 238 m
-    // at the reference point, 242 m at the runway ends), so the middle value
-    // of several points is used.
-    const points = [
-      layout.referencePoint,
-      ...layout.runwayThresholds.map((t) => t.threshold),
-    ];
-    const deadline = Date.now() + GROUND_SAMPLE_TIMEOUT_MS;
-    while (Date.now() < deadline && !viewer.isDestroyed()) {
-      const heights = (
-        await Promise.all(points.map((p) => sampleGround(p.lat, p.lng)))
-      )
-        .filter((h): h is number => h !== undefined && Number.isFinite(h))
-        .sort((a, b) => a - b);
-      const ground = heights[Math.floor(heights.length / 2)];
-      const offset = (ground ?? NaN) - layout.elevationFt * FEET_TO_METERS;
-      // The geoid is within ±110 m of the ellipsoid; anything else is a miss.
-      if (Number.isFinite(offset) && Math.abs(offset) < 110) {
-        seaLevelOffsetM = offset;
-        aerodrome = {
-          center: Cesium.Cartesian3.fromDegrees(lng, lat, 0),
-          groundM: ground,
-        };
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-    console.warn(
-      "Could not measure the aerodrome ground; altitudes are not corrected.",
-    );
-  }
+  // --- Height ------------------------------------------------------------
+  // Shared with the replay (lib/aircraft/ground.ts): altitudes are AMSL,
+  // Cesium heights are above the ellipsoid; the difference is measured at
+  // the aerodrome before anything with a height is drawn.
+  const groundModel = createGroundModel(Cesium, viewer);
+  const { toHeight, sampleGround, measureGround } = groundModel;
 
   /**
    * Moves a position reported on the ground onto the surface actually under
@@ -453,7 +421,7 @@ function createAircraftScene(
       if (tracks.get(track.entity.id) !== track) return;
       if (Cesium.JulianDate.lessThan(time, track.firstSample)) return;
       const point = Cesium.Cartesian3.fromDegrees(lng, lat, height);
-      track.position.addSample(time, point, [velocity]);
+      track.position.addSample(time, point, [hermiteVelocity(Cesium, velocity)]);
       if (Cesium.JulianDate.equals(time, track.lastSample)) {
         track.lastPoint = point;
       }
@@ -473,6 +441,49 @@ function createAircraftScene(
   // 3D volumes: a polygon extruded from the zone's floor to its ceiling.
   const zoneRecords = new Map<string, ZoneRecord>();
 
+  function applyZoneView(record: ZoneRecord) {
+    const alpha = Math.min(record.baseFill.alpha, ZONE_CAMERA_ALPHA[record.view]);
+    record.fill =
+      alpha === record.baseFill.alpha
+        ? record.baseFill
+        : record.baseFill.withAlpha(alpha);
+  }
+
+  // Each frame: is the camera inside a zone, near one, or away? Only a
+  // change restyles the zone.
+  const cameraCartographic = new Cesium.Cartographic();
+  const removeZoneFadeListener = scene.preRender.addEventListener(() => {
+    if (zoneRecords.size === 0) return;
+    const at = Cesium.Cartographic.fromCartesian(
+      camera.positionWC,
+      undefined,
+      cameraCartographic,
+    );
+    if (!at) return;
+    const point = {
+      lat: Cesium.Math.toDegrees(at.latitude),
+      lng: Cesium.Math.toDegrees(at.longitude),
+    };
+    for (const record of zoneRecords.values()) {
+      const floorM = groundModel.zoneHeight(record.zone.minAltitude);
+      const ceilingM = groundModel.zoneHeight(record.zone.maxAltitude);
+      let view: ZoneCameraView = "away";
+      if (at.height >= floorM - ZONE_NEAR_M && at.height <= ceilingM + ZONE_NEAR_M) {
+        const { inside, distanceToEdge } = zoneOutlineContains(point, record.zone);
+        view =
+          inside && at.height >= floorM && at.height <= ceilingM
+            ? "inside"
+            : inside || distanceToEdge <= ZONE_NEAR_M
+              ? "near"
+              : "away";
+      }
+      if (view !== record.view) {
+        record.view = view;
+        applyZoneView(record);
+      }
+    }
+  });
+
   function styleZone(record: ZoneRecord) {
     const states = Array.from(record.aircraftStates.values());
     const alert: ZoneAlert = states.includes("inside")
@@ -488,7 +499,8 @@ function createAircraftScene(
 
     // Read by the entity's callback properties, so a state change only
     // recolors the existing geometry instead of rebuilding it.
-    record.fill = base.withAlpha(violation ? 0.55 : ZONE_FILL_ALPHA[alert]);
+    record.baseFill = base.withAlpha(violation ? 0.55 : ZONE_FILL_ALPHA[alert]);
+    applyZoneView(record);
     record.outline = violation
       ? Cesium.Color.WHITE
       : base.withAlpha(alert === "idle" ? 0.7 : 1);
@@ -518,16 +530,15 @@ function createAircraftScene(
 
   function createZone(zone: FlightZone): ZoneRecord {
     const { coordinates, minAltitude, maxAltitude } = zone;
-    const count = Math.max(coordinates.length, 1);
-    const center = Cesium.Cartesian3.fromDegrees(
-      coordinates.reduce((sum, c) => sum + c.lng, 0) / count,
-      coordinates.reduce((sum, c) => sum + c.lat, 0) / count,
-      maxAltitude * FEET_TO_METERS + seaLevelOffsetM,
-    );
+    const labelPoint = zoneLabelPoint(coordinates);
 
     const entity = viewer.entities.add({
       name: zone.name,
-      position: center,
+      position: Cesium.Cartesian3.fromDegrees(
+        labelPoint.lng,
+        labelPoint.lat,
+        groundModel.zoneHeight(maxAltitude),
+      ),
       polygon: {
         hierarchy: new Cesium.PolygonHierarchy(
           Cesium.Cartesian3.fromDegreesArray(
@@ -544,8 +555,8 @@ function createAircraftScene(
         ),
         // Zone altitudes are in feet AMSL; Cesium heights are in meters
         // above the ellipsoid.
-        height: minAltitude * FEET_TO_METERS + seaLevelOffsetM,
-        extrudedHeight: maxAltitude * FEET_TO_METERS + seaLevelOffsetM,
+        height: groundModel.zoneHeight(minAltitude),
+        extrudedHeight: groundModel.zoneHeight(maxAltitude),
         material: new Cesium.ColorMaterialProperty(
           new Cesium.CallbackProperty(() => record.fill, false),
         ),
@@ -566,6 +577,8 @@ function createAircraftScene(
       zone,
       entity,
       aircraftStates: new Map(),
+      baseFill: Cesium.Color.TRANSPARENT,
+      view: "away",
       fill: Cesium.Color.TRANSPARENT,
       outline: Cesium.Color.TRANSPARENT,
     };
@@ -635,6 +648,12 @@ function createAircraftScene(
             backgroundColor: Cesium.Color.BLACK.withAlpha(0.6),
             heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
             disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            // Only up close: from the overview they sat on the OMEF,
+            // zone and aircraft labels.
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(
+              0,
+              8_000,
+            ),
           },
         }),
       );
@@ -698,6 +717,7 @@ function createAircraftScene(
     color: string | null;
   };
   const trailSegments = new Map<string, TrailSegment[]>();
+  const trailGaps = new Map<string, CesiumModule.Entity[]>();
   // Trail entity -> aircraft id, so clicking a route selects its aircraft.
   const trailOwners = new Map<CesiumModule.Entity, string>();
 
@@ -712,11 +732,95 @@ function createAircraftScene(
       trailOwners.delete(entity);
     }
     trailSegments.delete(id);
+    for (const entity of trailGaps.get(id) ?? []) {
+      viewer.entities.remove(entity);
+      trailOwners.delete(entity);
+    }
+    trailGaps.delete(id);
+  }
+
+  /** Where the drawn path begins: after the latest gap, or the flight start. */
+  function pathStartOf(track: AircraftTrack) {
+    const { flightStart, pathStart } = track;
+    if (!pathStart) return flightStart ?? undefined;
+    if (!flightStart) return pathStart;
+    return Cesium.JulianDate.greaterThan(pathStart, flightStart) ? pathStart : flightStart;
+  }
+
+  const DASH_LENGTH_PX = 14;
+
+  function gapLine(
+    from: CesiumModule.Cartesian3,
+    to: CesiumModule.Cartesian3,
+    reason: keyof typeof GAP_COLORS,
+    onGround: boolean,
+  ) {
+    return viewer.entities.add({
+      polyline: {
+        positions: [from, to],
+        width: 3,
+        clampToGround: onGround,
+        material: new Cesium.PolylineDashMaterialProperty({
+          color: Cesium.Color.fromCssColorString(GAP_COLORS[reason]).withAlpha(0.8),
+          dashLength: DASH_LENGTH_PX,
+        }),
+      },
+    });
+  }
+
+  function addGapLine(
+    track: AircraftTrack,
+    id: string,
+    from: CesiumModule.Cartesian3,
+    to: CesiumModule.Cartesian3,
+    reason: keyof typeof GAP_COLORS,
+    onGround: boolean,
+  ) {
+    if (track.flightStart === null) return;
+    const entity = gapLine(from, to, reason, onGround);
+    trailOwners.set(entity, id);
+    track.gapEntities.push(entity);
+  }
+
+  /** The live route drawn so far, kept as a polyline once the path restarts. */
+  function freezePath(track: AircraftTrack) {
+    if (track.flightStart === null) return;
+    const end = track.lastSample;
+    let start = pathStartOf(track) ?? Cesium.JulianDate.addSeconds(end, -60 * 60, new Cesium.JulianDate());
+    if (Cesium.JulianDate.lessThan(start, track.firstSample)) start = track.firstSample;
+    const span = Cesium.JulianDate.secondsDifference(end, start);
+    if (!(span > 0)) return;
+    const positions: CesiumModule.Cartesian3[] = [];
+    const at = new Cesium.JulianDate();
+    for (let s = 0; s < span; s++) {
+      const p = track.position.getValue(Cesium.JulianDate.addSeconds(start, s, at));
+      if (p) positions.push(p);
+    }
+    const last = track.position.getValue(end);
+    if (last) positions.push(last);
+    if (positions.length < 2) return;
+    const entity = viewer.entities.add({
+      // The path's own material, so selecting the aircraft recolors it too.
+      polyline: { positions, width: 6, material: track.trail },
+    });
+    trailOwners.set(entity, track.entity.id);
+    track.gapEntities.push(entity);
+  }
+
+  function clearGaps(track: AircraftTrack) {
+    for (const entity of track.gapEntities) {
+      viewer.entities.remove(entity);
+      trailOwners.delete(entity);
+    }
+    track.gapEntities = [];
+    track.pathStart = null;
   }
 
   function setTrail(id: string, points: AircraftTrailPoint[]) {
     clearTrail(id);
     const segments: TrailSegment[] = [];
+    // Dashed lines across the gaps; not recolored on selection.
+    const gaps: CesiumModule.Entity[] = [];
     let run: AircraftTrailPoint[] = [];
     let runColor: string | null = null;
     let runOnGround = false;
@@ -750,8 +854,31 @@ function createAircraftScene(
       const color = TRAIL_STATUS_COLORS[point.status ?? ""] ?? null;
       const onGround = point.status === "onGround";
       const previous = run.at(-1);
-      if (!previous || point.timestamp - previous.timestamp > TRAIL_GAP_MS) {
+      if (
+        !previous ||
+        point.afterGap ||
+        point.timestamp - previous.timestamp > TRAIL_GAP_MS
+      ) {
         flush();
+        if (previous) {
+          const bothOnGround = runOnGround && onGround;
+          const entity = gapLine(
+            Cesium.Cartesian3.fromDegrees(
+              previous.lng,
+              previous.lat,
+              toHeight(previous.lat, previous.lng, previous.altitude, runOnGround),
+            ),
+            Cesium.Cartesian3.fromDegrees(
+              point.lng,
+              point.lat,
+              toHeight(point.lat, point.lng, point.altitude, onGround),
+            ),
+            previous.status === "gpsLost" || point.status === "gpsLost" ? "gpsLost" : "noData",
+            bothOnGround,
+          );
+          trailOwners.set(entity, id);
+          gaps.push(entity);
+        }
         run = [point];
         runColor = color;
         runOnGround = onGround;
@@ -767,6 +894,7 @@ function createAircraftScene(
     }
     flush();
     trailSegments.set(id, segments);
+    trailGaps.set(id, gaps);
   }
 
   function recolorTrail(id: string | null) {
@@ -856,8 +984,13 @@ function createAircraftScene(
 
   /** `uri` may be a blob URL of `modelUrl`, which keys MODEL_SETTINGS. */
   function showModel(track: AircraftTrack, uri: string, modelUrl = uri) {
-    const settings = { ...DEFAULT_MODEL_SETTINGS, ...MODEL_SETTINGS[modelUrl] };
+    const settings = modelSettingsFor(modelUrl);
     track.modelSettings = settings;
+    // Where its lights and propeller are, read from the model file.
+    track.modelPoints = null;
+    loadModelPoints(Cesium, modelUrl).then((points) => {
+      if (track.modelSettings === settings) track.modelPoints = points;
+    });
     track.entity.model = new Cesium.ModelGraphics({
       uri,
       scale: track.modelScale ?? settings.scale,
@@ -865,6 +998,16 @@ function createAircraftScene(
       maximumScale: settings.maximumScale,
       heightReference: groundReference(track),
       shadows: Cesium.ShadowMode.ENABLED,
+      // Signal lost in the air: a light ghost at the last known position.
+      color: new Cesium.CallbackProperty(
+        () => (isGhost(track) ? ghostColor : Cesium.Color.WHITE),
+        false,
+      ),
+      colorBlendMode: Cesium.ColorBlendMode.MIX,
+      colorBlendAmount: new Cesium.CallbackProperty(
+        () => (isGhost(track) ? 0.3 : 0),
+        false,
+      ),
       nodeTransformations: new Cesium.PropertyBag({
         [PROPELLER_NODE]: new Cesium.NodeTransformationProperty({
           rotation: new Cesium.CallbackProperty(
@@ -882,7 +1025,10 @@ function createAircraftScene(
     track: AircraftTrack,
     time: CesiumModule.JulianDate,
   ) {
-    if ((track.engine.getValue(playbackTime(track, time)) ?? 0) < 0.5) {
+    if (
+      isStale(track) ||
+      (track.engine.getValue(playbackTime(track, time)) ?? 0) < 0.5
+    ) {
       return Cesium.Quaternion.IDENTITY;
     }
     const angle =
@@ -967,14 +1113,16 @@ function createAircraftScene(
       color: update.id === selectedId ? selectedTrailColor : trailColor,
     });
 
+    // The samples, played back `track.delay` seconds late.
+    const drawnPosition = new Cesium.CallbackPositionProperty(
+      (time, result) => position.getValue(playbackTime(track, time!), result),
+      false,
+    );
+
     const entity = viewer.entities.add({
       id: update.id,
       name: update.name ?? update.id,
-      // The samples, played back `track.delay` seconds late.
-      position: new Cesium.CallbackPositionProperty(
-        (time, result) => position.getValue(playbackTime(track, time!), result),
-        false,
-      ),
+      position: drawnPosition,
       orientation: new Cesium.CallbackProperty(
         (time, result) =>
           orientation.getValue(playbackTime(track, time!), result),
@@ -1009,22 +1157,97 @@ function createAircraftScene(
           () => track.flightStart !== null,
           false,
         ),
-        trailTime: new Cesium.CallbackProperty(
-          (time) =>
-            track.flightStart
-              ? Math.max(
-                  0,
-                  Cesium.JulianDate.secondsDifference(time!, track.flightStart),
-                )
-              : 60 * 60,
-          false,
-        ),
+        trailTime: new Cesium.CallbackProperty((time) => {
+          const start = pathStartOf(track);
+          return start
+            ? Math.max(0, Cesium.JulianDate.secondsDifference(time!, start))
+            : 60 * 60;
+        }, false),
         width: 6,
         resolution: 1,
         material: trail,
       },
     });
     trailOwners.set(pathEntity, update.id);
+
+    // How old the drawn position is (playback delay + network + a stopped
+    // feed), under the model once it is more than a few seconds behind.
+    let ageShown = -1;
+    let ageText = "";
+    // Billboards drawn by the browser rather than labels, so translated
+    // (Arabic) text is shaped correctly; see createTextImage.
+    const ageImage = () => {
+      const seconds = dataAgeS(track);
+      if (seconds !== ageShown) {
+        ageShown = seconds;
+        ageText = labels.dataAge(seconds);
+      }
+      return cachedTextImage(ageText, {
+        background:
+          seconds > DATA_AGE_ALERT_S ? DATA_AGE_ALERT_BACKGROUND : DATA_AGE_BACKGROUND,
+      });
+    };
+    const ageEntity = viewer.entities.add({
+      position: drawnPosition,
+      billboard: {
+        ...textBillboard(ageImage),
+        show: new Cesium.CallbackProperty(
+          () => dataAgeS(track) > DATA_AGE_NOTICE_S,
+          false,
+        ),
+        pixelOffset: new Cesium.Cartesian2(0, 30),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    });
+    const gpsLostEntity = viewer.entities.add({
+      position: drawnPosition,
+      billboard: {
+        ...textBillboard(() =>
+          cachedTextImage(labels.gpsLost, { fontSize: 12, color: GPS_LOST_COLOR }),
+        ),
+        show: new Cesium.CallbackProperty(() => track.gpsLost, false),
+        pixelOffset: new Cesium.Cartesian2(0, -24),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    });
+
+    // A thin line from the aircraft down to the ground, in the air, so its
+    // height reads at a glance from any angle.
+    const dropTop = new Cesium.Cartesian3();
+    const dropCartographic = new Cesium.Cartographic();
+    const dropLineEntity = viewer.entities.add({
+      polyline: {
+        positions: new Cesium.CallbackProperty((time) => {
+          const top = position.getValue(playbackTime(track, time!), dropTop);
+          if (!top) return [];
+          const at = Cesium.Cartographic.fromCartesian(
+            top,
+            undefined,
+            dropCartographic,
+          );
+          if (!at) return [];
+          const groundM =
+            groundModel.aerodromeGroundM ??
+            at.height - (track.lastAglFt ?? 0) * FEET_TO_METERS;
+          return [
+            Cesium.Cartesian3.clone(top),
+            Cesium.Cartesian3.fromRadians(at.longitude, at.latitude, groundM),
+          ];
+        }, false),
+        show: new Cesium.CallbackProperty(
+          (time) =>
+            (track.ground.getValue(playbackTime(track, time!)) ?? 1) < 0.5 &&
+            (track.lastAglFt ?? 0) > DROP_LINE_MIN_AGL_FT,
+          false,
+        ),
+        width: 1.5,
+        arcType: Cesium.ArcType.NONE,
+        material: new Cesium.PolylineDashMaterialProperty({
+          color: Cesium.Color.WHITE.withAlpha(0.55),
+          dashLength: 8,
+        }),
+      },
+    });
 
     const track: AircraftTrack = {
       entity,
@@ -1039,15 +1262,40 @@ function createAircraftScene(
       lastTime: -Infinity,
       firstSample: new Cesium.JulianDate(),
       lastSample: new Cesium.JulianDate(),
-      lastRoll: 0,
+      groundState: createGroundStateFilter(),
+      altitude: createAltitudeSmoother(),
+      attitude: createAttitudeFilter(),
+      gpsLost: false,
+      ageEntity,
+      gpsLostEntity,
+      dropLineEntity,
+      lastAglFt: undefined,
       flightStart: undefined,
       modelUrl: undefined,
       modelScale: undefined,
       modelSettings: DEFAULT_MODEL_SETTINGS,
+      modelPoints: null,
+      removeLights: () => {},
       lastPoint: Cesium.Cartesian3.ZERO,
+      gapEntities: [],
+      pathStart: null,
       lastHeading: 0,
       lastReport: undefined,
     };
+    // Navigation lights, strobe and propeller disc while the engine runs
+    // (not on a ghost at its last known position).
+    track.removeLights = addModelLights(
+      Cesium,
+      viewer,
+      entity,
+      () => track.modelPoints,
+      () => ({
+        ...track.modelSettings,
+        scale: track.modelScale ?? track.modelSettings.scale,
+      }),
+      (time) =>
+        (track.engine.getValue(playbackTime(track, time)) ?? 0) >= 0.5 && !isGhost(track),
+    );
     setTrackModel(track, update.modelUrl, update.modelScale);
     return track;
   }
@@ -1070,6 +1318,7 @@ function createAircraftScene(
   const chaseEnu = new Cesium.Matrix4();
   const chaseLocal = new Cesium.Cartesian3();
   const chaseTime = new Cesium.JulianDate();
+  const chaseCartographic = new Cesium.Cartographic();
 
   // Zoom / rotate still to play from the on-map buttons: zoom in steps
   // (+ = closer), rotation in radians (+ = view turns right).
@@ -1194,6 +1443,15 @@ function createAircraftScene(
       chaseTarget,
     );
     if (!track || !target) return;
+    // A wrong position (bad fix, model not placed yet) must not take the
+    // camera under the ground: look at the aerodrome's surface instead.
+    const groundM = groundModel.aerodromeGroundM;
+    if (groundM !== undefined) {
+      const at = Cesium.Cartographic.fromCartesian(target, undefined, chaseCartographic);
+      if (at && at.height < groundM - CHASE_MAX_BELOW_GROUND_M) {
+        Cesium.Cartesian3.fromRadians(at.longitude, at.latitude, groundM, undefined, target);
+      }
+    }
 
     if (chase.locked) {
       // Keep what the user did with the mouse since the last frame.
@@ -1255,19 +1513,36 @@ function createAircraftScene(
     chase.orbit = 0;
   }
 
+  /** The aircraft's label: name, and in the air its altitude and height. */
+  function setAircraftLabel(
+    track: AircraftTrack,
+    update: AircraftUpdate,
+    onGround: boolean,
+    altitudeFt: number,
+  ) {
+    const parts = [update.callsign ?? update.name ?? update.id];
+    if (!onGround) {
+      parts.push(`${feet.format(altitudeFt)} ft`);
+      const agl = update.details?.heightAglFt;
+      if (agl != null) parts.push(`${feet.format(agl)} AGL`);
+    }
+    const text = parts.join(" · ");
+    const label = track.entity.label!;
+    label.text = new Cesium.ConstantProperty(text);
+    label.fillColor = new Cesium.ConstantProperty(
+      track.gpsLost ? gpsLostColor : Cesium.Color.WHITE,
+    );
+  }
+
   function updateAircraft(update: AircraftUpdate) {
     const timeMs = update.timestamp ?? nowMs();
-    const time = Cesium.JulianDate.fromDate(new Date(timeMs));
-    const onGround = update.onGround ?? false;
-    const point = Cesium.Cartesian3.fromDegrees(
-      update.lng,
-      update.lat,
-      toHeight(update.lat, update.lng, update.altitude, onGround),
-    );
+    const valid = isValidFix({ altitudeFt: update.altitude });
 
     let track = tracks.get(update.id);
     const isNew = !track;
     if (!track) {
+      // Nothing to place yet: wait for a fix with GPS.
+      if (!valid) return;
       track = createTrack(update);
       tracks.set(update.id, track);
     } else {
@@ -1282,8 +1557,41 @@ function createAircraftScene(
     // Repeated or out-of-order positions (polling returns the same one
     // until the tracker reports again) change nothing.
     if (timeMs <= track.lastTime) return;
+
+    // No GPS fix: the tracker repeats the last lat/lon with altitude 0.
+    // Hold the last good position and say so on the aircraft.
+    if (!valid) {
+      if (!track.gpsLost) {
+        track.gpsLost = true;
+        const last = track.lastReport ?? update;
+        setAircraftLabel(track, last, false, last.altitude);
+      }
+      return;
+    }
+    const gpsRegained = track.gpsLost;
+    track.gpsLost = false;
+
+    // The tracker's extra event records, a fraction of a second after the
+    // periodic one, only make the curve stutter.
+    if (!isNew && timeMs - track.lastTime < MIN_FIX_INTERVAL_MS) {
+      if (gpsRegained) setAircraftLabel(track, update, false, update.altitude);
+      return;
+    }
+
+    const time = Cesium.JulianDate.fromDate(new Date(timeMs));
     const dt = (timeMs - track.lastTime) / 1000;
     const continues = dt <= MAX_GAP_S;
+    // More than 10 s without a fix (API: afterGap): not joined up smoothly.
+    const afterGap = !isNew && continues && (update.afterGap ?? false);
+    // Across a gap the route is not known: the live route so far is frozen,
+    // a dashed line joins it to the new position (below), and the path
+    // starts again here.
+    const gapFrom =
+      !isNew && (afterGap || !continues)
+        ? Cesium.Cartesian3.clone(track.lastPoint)
+        : null;
+    const gapFromGround = track.lastAglFt === 0;
+    if (gapFrom) freezePath(track);
 
     if (!continues && !isNew) {
       // Signal was lost for a while: start over at the new position rather
@@ -1298,6 +1606,23 @@ function createAircraftScene(
       track.ground.removeSamples(before);
       track.engine.removeSamples(before);
       Cesium.JulianDate.clone(time, track.firstSample);
+      track.groundState = createGroundStateFilter();
+      track.altitude = createAltitudeSmoother();
+      track.attitude = createAttitudeFilter();
+    } else if (afterGap) {
+      // Hold at the last fix until just before this one, then move: a curve
+      // across the gap would invent a path. The gap is missing data, not
+      // a slow feed, so the playback delay is left as it is.
+      const hold = Cesium.JulianDate.addSeconds(time, -1, new Cesium.JulianDate());
+      if (Cesium.JulianDate.greaterThan(hold, track.lastSample)) {
+        track.position.addSample(hold, track.lastPoint, [
+          hermiteVelocity(Cesium, Cesium.Cartesian3.ZERO),
+        ]);
+        const attitude = track.orientation.getValue(track.lastSample);
+        if (attitude) track.orientation.addSample(hold, attitude);
+      }
+      track.altitude.reset();
+      track.attitude = createAttitudeFilter();
     } else if (continues) {
       // How late this position came: the aircraft must be drawn at least
       // this far behind to have reached the previous one by now. Grow the
@@ -1312,37 +1637,47 @@ function createAircraftScene(
       );
     }
 
-    // Attitude. The tracker only reports heading, so the nose follows the
-    // climb angle and the wings bank with the turn rate, as a real aircraft
-    // does; on the ground it sits level.
-    const speedMps = update.speed * KNOTS_TO_MPS;
-    const climbMps = (update.verticalSpeed ?? 0) * FPM_TO_MPS;
-    const moving = update.speed >= MIN_HEADING_SPEED_KT;
-    const heading = moving || isNew ? update.heading : track.lastHeading;
-    const airborne = !onGround && moving;
+    // On the ground or not, as drawn: from speed and height, not the
+    // backend status, which flips at 30 kt on the takeoff roll and a minute
+    // after touchdown (see lib/aircraft/motion.ts).
+    const heightAglFt = update.details?.heightAglFt;
+    const onGround = track.groundState({
+      timeMs,
+      speedKt: update.speed,
+      heightAglFt,
+      reportedOnGround: update.onGround ?? false,
+    });
 
-    let pitch = update.pitch;
-    if (pitch === undefined) {
-      pitch = airborne
-        ? Cesium.Math.toDegrees(Math.atan2(climbMps, speedMps))
-        : 0;
+    // In the air: height and climb rate smoothed over a few seconds, so the
+    // 1 m GPS steps and glitches don't make the model bob or the nose flick.
+    let altitudeFt = update.altitude;
+    let climbFpm = 0;
+    if (onGround) {
+      track.altitude.reset();
+    } else {
+      ({ altitudeFt, climbFpm } = track.altitude.add(timeMs, update.altitude));
     }
-    let roll = update.roll;
-    if (roll === undefined) {
-      roll = 0;
-      if (airborne && continues && dt > 0) {
-        // Shortest way round: 350° -> 10° is a 20° right turn.
-        const turn = ((heading - track.lastHeading + 540) % 360) - 180;
-        const turnRate = Cesium.Math.toRadians(turn / dt);
-        roll = Cesium.Math.toDegrees(
-          Math.atan((speedMps * turnRate) / GRAVITY),
-        );
-        // Ease in, so a single noisy heading doesn't flick the wings.
-        roll = (roll + track.lastRoll) / 2;
-      }
-    }
-    pitch = Cesium.Math.clamp(pitch, -MAX_PITCH_DEG, MAX_PITCH_DEG);
-    roll = Cesium.Math.clamp(roll, -MAX_ROLL_DEG, MAX_ROLL_DEG);
+
+    const point = Cesium.Cartesian3.fromDegrees(
+      update.lng,
+      update.lat,
+      toHeight(update.lat, update.lng, altitudeFt, onGround),
+    );
+
+    // Attitude: nose along the climb angle, wings banked with the turn rate
+    // (above 40 kt in the air only), level on the ground; eased.
+    const attitude = track.attitude({
+      timeMs,
+      speedKt: update.speed,
+      headingDeg: update.heading,
+      climbFpm,
+      onGround,
+    });
+    const heading = attitude.heading;
+    const pitch = update.pitch ?? attitude.pitch;
+    const roll = update.roll ?? attitude.roll;
+    const moving = update.speed >= MIN_HEADING_SPEED_KT;
+    const airborne = !onGround && moving;
 
     const { headingOffset, pitchOffset, rollOffset } = track.modelSettings;
     const hpr = new Cesium.HeadingPitchRoll(
@@ -1351,26 +1686,34 @@ function createAircraftScene(
       Cesium.Math.toRadians(roll + rollOffset),
     );
 
-    // Velocity at this position, for the curve. Its size is capped by how
-    // far the aircraft actually went, so sparse or noisy reports can't make
-    // the curve overshoot or loop.
-    let horizontalMps = moving ? speedMps : 0;
-    if (continues && !isNew && dt > 0) {
-      const covered = Cesium.Cartesian3.distance(track.lastPoint, point) / dt;
-      horizontalMps = Math.min(horizontalMps, covered * 1.5 + 1);
-    }
-    const headingRad = Cesium.Math.toRadians(heading);
-    const velocity = Cesium.Matrix4.multiplyByPointAsVector(
-      Cesium.Transforms.eastNorthUpToFixedFrame(point),
-      new Cesium.Cartesian3(
-        Math.sin(headingRad) * horizontalMps,
-        Math.cos(headingRad) * horizontalMps,
-        airborne ? climbMps : 0,
+    // Velocity at this position, for the curve, capped by how far the
+    // aircraft actually went.
+    const velocity = velocityVector(
+      Cesium,
+      point,
+      heading,
+      curveSpeedMps(
+        update.speed,
+        continues && !isNew
+          ? Cesium.Cartesian3.distance(track.lastPoint, point)
+          : undefined,
+        dt,
       ),
-      new Cesium.Cartesian3(),
+      airborne ? climbFpm * FPM_TO_MPS : 0,
     );
 
-    track.position.addSample(time, point, [velocity]);
+    track.position.addSample(time, point, [hermiteVelocity(Cesium, velocity)]);
+    if (gapFrom) {
+      addGapLine(
+        track,
+        update.id,
+        gapFrom,
+        point,
+        gpsRegained ? "gpsLost" : "noData",
+        gapFromGround && onGround,
+      );
+      track.pathStart = Cesium.JulianDate.clone(time);
+    }
     if (onGround) settleOnGround(track, time, update.lat, update.lng, velocity);
     track.ground.addSample(time, onGround ? 1 : 0);
     // Without engine data, an aircraft that flies or moves has it running.
@@ -1387,11 +1730,12 @@ function createAircraftScene(
     );
     track.lastPoint = point;
     track.lastHeading = heading;
-    track.lastRoll = roll;
+    track.lastAglFt = onGround ? 0 : (heightAglFt ?? undefined);
     if (isNew) Cesium.JulianDate.clone(time, track.firstSample);
     Cesium.JulianDate.clone(time, track.lastSample);
     track.lastTime = timeMs;
     track.lastReport = update;
+    setAircraftLabel(track, update, onGround, altitudeFt);
 
     for (const record of zoneRecords.values()) {
       if (evaluateZone(record, update.id, update)) styleZone(record);
@@ -1410,8 +1754,14 @@ function createAircraftScene(
   function setFlightStart(id: string, startMs: number | null | undefined) {
     const track = tracks.get(id);
     if (!track) return;
-    track.flightStart =
+    const next =
       startMs == null ? startMs : Cesium.JulianDate.fromDate(new Date(startMs));
+    const same =
+      next === track.flightStart ||
+      (next && track.flightStart && Cesium.JulianDate.equals(next, track.flightStart));
+    // A new flight (or none): the frozen route and gap lines were the last one's.
+    if (!same && next !== undefined) clearGaps(track);
+    track.flightStart = next;
   }
 
   function removeAircraft(id: string) {
@@ -1421,7 +1771,12 @@ function createAircraftScene(
     // Removing the entities takes the model, label and path with them.
     viewer.entities.remove(track.entity);
     viewer.entities.remove(track.pathEntity);
+    viewer.entities.remove(track.ageEntity);
+    viewer.entities.remove(track.gpsLostEntity);
+    track.removeLights();
+    viewer.entities.remove(track.dropLineEntity);
     trailOwners.delete(track.pathEntity);
+    clearGaps(track);
     tracks.delete(id);
     clearTrail(id);
     for (const record of zoneRecords.values()) {
@@ -1507,15 +1862,26 @@ function createAircraftScene(
     clockOffsetMs = offsetMs;
   }
 
+  function setLabels(value: AircraftMapLabels) {
+    labels = value;
+  }
+
+  function setStaleAfter(seconds: number | undefined) {
+    staleAfterS = seconds && seconds > 0 ? seconds : DEFAULT_STALE_AFTER_S;
+  }
+
   function destroy() {
-    removeLightListener();
-    removeLightingListener();
+    removeLoadedListener();
+    removeZoneFadeListener();
+    removeLighting();
     removeChaseListener();
     removeTimeListener();
     viewer.destroy();
   }
 
   return {
+    setLabels,
+    setStaleAfter,
     measureGround,
     setClockOffset,
     updateAircraft,
@@ -1553,6 +1919,10 @@ type AircraftMapProps = {
   selectedAircraftId: string | null;
   cameraMode: CameraMode;
   paused: boolean;
+  /** Text drawn on the map, in the page language. */
+  labels?: AircraftMapLabels;
+  /** Seconds without a fix after which an aircraft is drawn as a ghost. */
+  staleAfterS?: number;
   /** Called when the user clicks an aircraft on the map. */
   onSelectAircraft: (id: string) => void;
   /** Called with the map API once the viewer exists, and with null on teardown. */
@@ -1568,11 +1938,14 @@ export default function AircraftMap({
   selectedAircraftId,
   cameraMode,
   paused,
+  labels = DEFAULT_LABELS,
+  staleAfterS,
   onSelectAircraft,
   onReady,
 }: AircraftMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ReturnType<typeof createAircraftScene> | null>(null);
+  const [loaded, setLoaded] = useState(false);
   // Latest props, for applying to a scene that finishes loading later.
   const settingsRef = useRef({
     center,
@@ -1583,6 +1956,8 @@ export default function AircraftMap({
     selectedAircraftId,
     cameraMode,
     paused,
+    labels,
+    staleAfterS,
     onSelectAircraft,
   });
 
@@ -1596,8 +1971,12 @@ export default function AircraftMap({
       selectedAircraftId,
       cameraMode,
       paused,
+      labels,
+      staleAfterS,
       onSelectAircraft,
     };
+    sceneRef.current?.setLabels(labels);
+    sceneRef.current?.setStaleAfter(staleAfterS);
     sceneRef.current?.setZones(zones);
     sceneRef.current?.setAirfieldVisible(showAirfield);
     sceneRef.current?.setSelectedAircraft(selectedAircraftId);
@@ -1612,6 +1991,8 @@ export default function AircraftMap({
     selectedAircraftId,
     cameraMode,
     paused,
+    labels,
+    staleAfterS,
     onSelectAircraft,
   ]);
 
@@ -1634,8 +2015,13 @@ export default function AircraftMap({
           settingsRef.current.center,
           settingsRef.current.googleMapsApiKey,
           (id) => settingsRef.current.onSelectAircraft(id),
+          () => {
+            if (!cancelled) setLoaded(true);
+          },
         );
         created = aircraftScene;
+        aircraftScene.setLabels(settingsRef.current.labels);
+        aircraftScene.setStaleAfter(settingsRef.current.staleAfterS);
         // Heights depend on the ground measured at the aerodrome, so nothing
         // with a height is drawn before that (a few seconds at most).
         await aircraftScene.measureGround(settingsRef.current.airfield);
@@ -1673,5 +2059,14 @@ export default function AircraftMap({
     };
   }, [onReady]);
 
-  return <div ref={containerRef} className="absolute inset-0" />;
+  return (
+    <>
+      <div ref={containerRef} className="absolute inset-0" />
+      {!loaded && (
+        <div className="absolute inset-0 flex items-center justify-center bg-background text-sm text-foreground-2">
+          {labels.loading}
+        </div>
+      )}
+    </>
+  );
 }
