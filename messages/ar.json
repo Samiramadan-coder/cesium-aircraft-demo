@@ -16,9 +16,10 @@
     "mapKeyMissing": "لم يتم تعيين {googleVariable} ولا {ionVariable} — قد لا يتم تحميل التضاريس والمباني والصور. أضف أحدهما إلى {file} ثم أعد التشغيل.",
     "map": {
       "gpsLost": "فقدان GPS",
-      "dataAge": "البيانات منذ {age}",
+      "dataAge": "البيانات متأخرة {age}",
       "loading": "جارٍ تحميل الخريطة ثلاثية الأبعاد…"
-    }
+    },
+    "exitFullscreen": "الخروج من ملء الشاشة"
   },
   "AircraftControls": {
     "follow": "تتبّع",
@@ -37,7 +38,15 @@
     "zoomIn": "تكبير",
     "zoomOut": "تصغير",
     "rotateLeft": "تدوير لليسار",
-    "rotateRight": "تدوير لليمين"
+    "rotateRight": "تدوير لليمين",
+    "zones": "المناطق",
+    "showZonesHint": "إظهار المناطق",
+    "hideZonesHint": "إخفاء المناطق",
+    "fullTrack": "المسار كامل",
+    "fullTrackHint": "إظهار المسار كله منذ تشغيل المحرك",
+    "recentTrackHint": "إظهار آخر 3 دقائق من المسار فقط",
+    "fullscreen": "ملء الشاشة",
+    "fullscreenHint": "إظهار الخريطة فقط مع تتبع الطائرة"
   },
   "AircraftInfoPanel": {
     "noAircraft": "لا توجد طائرة",
@@ -51,7 +60,8 @@
       "acquiring": "جارٍ الالتقاط",
       "paused": "متوقف مؤقتًا",
       "live": "مباشر",
-      "lastKnown": "آخر موقع"
+      "lastKnown": "آخر موقع",
+      "delayed": "متأخرة {seconds} ث"
     },
     "fields": {
       "altitude": "الارتفاع",

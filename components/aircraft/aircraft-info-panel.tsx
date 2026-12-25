@@ -92,6 +92,10 @@ type AircraftInfoPanelProps = {
   onSelectAircraft: (id: string) => void;
 };
 
+/** "Data delayed" past this, red past the next, seconds (ET-37). */
+const DELAY_NOTICE_S = 5;
+const DELAY_ALERT_S = 20;
+
 export function AircraftInfoPanel({
   aircraftList,
   aircraft,
@@ -107,8 +111,8 @@ export function AircraftInfoPanel({
 }: AircraftInfoPanelProps) {
   const t = useTranslations("AircraftInfoPanel");
   const format = useFormatter();
-  // Re-checks for a lost signal and refreshes "x min ago".
-  const now = useNow({ updateInterval: 5_000 });
+  // Re-checks for a lost signal, refreshes "x min ago" and the delay count.
+  const now = useNow({ updateInterval: 1_000 });
   // Phones only: the secondary fields are folded away so the panel doesn't
   // cover the map. Always shown from `sm` up.
   const [expanded, setExpanded] = useState(false);
@@ -142,6 +146,12 @@ export function AircraftInfoPanel({
       : paused
         ? "paused"
         : "live";
+  // Uploads stall for 10–45 s at times (ET-37): the newest fix is that old.
+  const delayS = position
+    ? Math.max(0, Math.floor((now.getTime() - position.timestamp) / 1000))
+    : 0;
+  const delayed = status === "live" && delayS > DELAY_NOTICE_S;
+  const delayAlert = delayed && delayS > DELAY_ALERT_S;
 
   // Only trusted while the aircraft is reporting and not on the ground.
   const takeoffTime =
@@ -243,15 +253,24 @@ export function AircraftInfoPanel({
             <span className="truncate">{name}</span>
           </CardTitle>
           <div className="flex shrink-0 items-center gap-1">
-            <Badge variant="outline" className="gap-1.5">
+            <Badge
+              variant="outline"
+              className={cn(
+                "gap-1.5",
+                delayed && "border-amber-500/50 text-amber-400",
+                delayAlert && "border-red-500/50 text-red-400",
+              )}
+            >
               <span
-                className={
-                  status === "live"
-                    ? "size-1.5 rounded-full bg-emerald-400"
-                    : "size-1.5 rounded-full bg-amber-400"
-                }
+                className={cn(
+                  "size-1.5 rounded-full",
+                  status === "live" && !delayed ? "bg-emerald-400" : "bg-amber-400",
+                  delayAlert && "bg-red-400",
+                )}
               />
-              {t(`status.${status}`)}
+              {delayed
+                ? t("status.delayed", { seconds: delayS })
+                : t(`status.${status}`)}
             </Badge>
             {aircraft && (
               <Button
@@ -484,7 +503,12 @@ export function AircraftInfoPanel({
                           second: "2-digit",
                           hourCycle: "h23",
                         }),
-                        ago: format.relativeTime(position.timestamp, now),
+                        // Never "in 3 seconds": `now` ticks once a second,
+                        // so the newest fix can be a moment ahead of it.
+                        ago: format.relativeTime(
+                          Math.min(position.timestamp, now.getTime()),
+                          now,
+                        ),
                       })
                     : t("noValue")
                 }
