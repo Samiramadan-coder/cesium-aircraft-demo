@@ -160,6 +160,9 @@
        (the app shell scrolls <main>), so that gutter is an empty 15px
        strip that pushes the whole page sideways. */
     scrollbar-gutter: auto !important;
+    /* The theme is dark only: native controls (the date picker icon,
+       scrollbars) follow it instead of staying black on dark. */
+    color-scheme: dark;
   }
   /* Names and notes are often English inside the Arabic layout. Without
      this, a cut-off English line loses its start instead of its end

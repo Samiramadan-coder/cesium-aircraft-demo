@@ -751,7 +751,12 @@
           "agl": "عن الأرض",
           "speed": "السرعة",
           "heading": "الاتجاه",
-          "verticalSpeed": "معدل الصعود"
+          "verticalSpeed": "معدل الصعود",
+          "units": {
+            "ft": "قدم",
+            "kt": "عقدة",
+            "fpm": "قدم/د"
+          }
         },
         "phase": {
           "label": "مرحلة الطيران: {phase}",

@@ -751,7 +751,12 @@
           "agl": "Above ground",
           "speed": "Ground speed",
           "heading": "Heading",
-          "verticalSpeed": "Climb rate"
+          "verticalSpeed": "Climb rate",
+          "units": {
+            "ft": "ft",
+            "kt": "kt",
+            "fpm": "fpm"
+          }
         },
         "phase": {
           "label": "Flight phase: {phase}",
