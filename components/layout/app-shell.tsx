@@ -30,7 +30,9 @@ export function AppShell({
           onOpenSidebar={() => setSidebarOpen(true)}
         />
 
-        <main className="relative min-h-0 flex-1 overflow-y-auto">
+        {/* In RTL the browser puts a scroll container's scrollbar on the left.
+            Keep it on the right: the container is LTR, its content RTL. */}
+        <main className="relative min-h-0 flex-1 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl]">
           {children}
         </main>
       </div>
