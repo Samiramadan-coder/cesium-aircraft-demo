@@ -341,7 +341,8 @@
     "emptyFleet": "No aircraft to show yet.",
     "status": {
       "onTrack": "On track",
-      "dueSoon": "Upcoming",
+      "upcoming": "Upcoming",
+      "dueSoon": "Due soon",
       "overdue": "Overdue"
     },
     "card": {

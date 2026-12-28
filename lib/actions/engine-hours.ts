@@ -3,17 +3,24 @@
 import { api } from "@/lib/api/client";
 import { runAction, type ActionResult } from "@/lib/api/errors";
 import { revalidatePath } from "next/cache";
+import type { PeriodArgs } from "@/lib/search-params/engine-hours";
 import type {
   AircraftHoursDetails,
   MaintenanceRecordPayload,
 } from "@/types/engine-flight-hours";
 
+/**
+ * One aircraft's hours for the detail sheet. Takes the page's period, so
+ * the sheet's "this period" figures match the table row it opened from.
+ */
 export async function getAircraftHours(
   aircraftId: string,
+  ...[period, from, to]: Partial<PeriodArgs>
 ): Promise<ActionResult<AircraftHoursDetails>> {
   return runAction(() =>
     api.get<AircraftHoursDetails>(
       `/v1/tracking/hours/aircraft/${encodeURIComponent(aircraftId)}`,
+      { query: { period, from, to } },
     ),
   );
 }

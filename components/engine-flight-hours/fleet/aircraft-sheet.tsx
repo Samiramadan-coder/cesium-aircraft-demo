@@ -2,8 +2,14 @@
 
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useQueryStates } from "nuqs";
 import { useLoad } from "@/hooks/use-load";
 import { getAircraftHours } from "@/lib/actions/engine-hours";
+import {
+  periodParams,
+  toPeriodArgs,
+  type PeriodArgs,
+} from "@/lib/search-params/engine-hours";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/auth/permissions-provider";
 import {
@@ -46,6 +52,11 @@ import LogMaintenance from "../maintenance/log-maintenance";
 
 const TABS = ["overview", "maintenance", "flightLog"] as const;
 
+function loadAircraftHours(key: string) {
+  const [aircraftId, ...args] = JSON.parse(key) as [string, ...PeriodArgs];
+  return getAircraftHours(aircraftId, ...args);
+}
+
 export default function AircraftSheet({
   aircraft,
   pilots,
@@ -63,10 +74,15 @@ export default function AircraftSheet({
   const [shown, setShown] = useState(aircraft);
   if (aircraft && aircraft !== shown) setShown(aircraft);
 
-  // Ignores a late response for a previously opened aircraft.
+  // The page's period, so the sheet matches the row it opened from. The
+  // key carries both: a late response for another aircraft or period is
+  // ignored.
+  const [period] = useQueryStates(periodParams);
   const { state: details, retry } = useLoad(
-    aircraft?.aircraftId ?? null,
-    getAircraftHours,
+    aircraft
+      ? JSON.stringify([aircraft.aircraftId, ...toPeriodArgs(period)])
+      : null,
+    loadAircraftHours,
   );
 
   return (

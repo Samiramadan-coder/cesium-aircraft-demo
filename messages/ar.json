@@ -341,7 +341,8 @@
     "emptyFleet": "لا توجد طائرات لعرضها بعد.",
     "status": {
       "onTrack": "في الموعد",
-      "dueSoon": "قريبة",
+      "upcoming": "قادمة",
+      "dueSoon": "مستحقة قريبًا",
       "overdue": "متأخرة"
     },
     "card": {

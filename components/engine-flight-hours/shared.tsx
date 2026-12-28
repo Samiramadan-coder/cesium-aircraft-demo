@@ -135,6 +135,10 @@ const STATUS_STYLES: Record<ServiceStatus, { badge: string; bar: string }> = {
     badge: "border-success/30 bg-success/10 text-success",
     bar: "**:data-[slot=progress-indicator]:bg-success",
   },
+  upcoming: {
+    badge: "border-foreground-2/40 bg-card-2 text-foreground",
+    bar: "**:data-[slot=progress-indicator]:bg-foreground-2",
+  },
   dueSoon: {
     badge: "border-primary/40 bg-primary/10 text-primary",
     bar: "**:data-[slot=progress-indicator]:bg-primary",
