@@ -1368,8 +1368,16 @@ function createAircraftScene(
       position: drawnPosition,
       billboard: {
         ...textBillboard(ageImage),
+        // Not on an aircraft parked with old data (the panel says "Last
+        // known"): it isn't delayed, it has stopped reporting. In the air
+        // it stays, as the age of the last known position.
         show: new Cesium.CallbackProperty(
-          () => fixAgeS(track) > DATA_AGE_NOTICE_S,
+          () =>
+            fixAgeS(track) > DATA_AGE_NOTICE_S &&
+            !(
+              isStale(track) &&
+              (track.ground.getValue(track.lastSample) ?? 0) >= 0.5
+            ),
           false,
         ),
         pixelOffset: new Cesium.Cartesian2(0, 30),
