@@ -1,14 +1,15 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { getTrackerHealth } from "@/lib/actions/trackers";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ConnectionEvent, HealthPoint } from "@/types/trackers";
-import { ErrorNotice, Panel } from "./feedback";
+import { ErrorNotice, Panel } from "@/components/common/feedback";
 import HealthChart, { type HealthChartPoint } from "./health-chart";
-import { DATE_TIME_FORMAT, EMPTY, toDate } from "./shared";
+import { DATE_TIME_FORMAT, toDate } from "./shared";
 import { useLoad } from "@/hooks/use-load";
+import { EMPTY } from "@/components/common/data-table";
 
 // The battery line has no theme token; a blue that stays readable on the card.
 const BATTERY_COLOR = "#5aa9e6";

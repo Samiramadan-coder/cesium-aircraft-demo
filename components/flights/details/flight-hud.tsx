@@ -61,9 +61,9 @@ export default function FlightHud({
   const descending = point.verticalSpeedFpm < -LEVEL_FPM;
 
   const items: HudItem[] = [
-    { key: "altitude", value: number(point.altitudeFt), unit: "ft" },
-    { key: "agl", value: number(point.heightAglFt), unit: "ft" },
-    { key: "speed", value: number(point.groundSpeedKt), unit: "kt" },
+    { key: "altitude", value: number(point.altitudeFt), unit: t("units.ft") },
+    { key: "agl", value: number(point.heightAglFt), unit: t("units.ft") },
+    { key: "speed", value: number(point.groundSpeedKt), unit: t("units.kt") },
     {
       key: "heading",
       value: `${String(Math.round(point.headingDeg) % 360).padStart(3, "0")}°`,
@@ -79,7 +79,7 @@ export default function FlightHud({
     {
       key: "verticalSpeed",
       value: number(Math.abs(point.verticalSpeedFpm)),
-      unit: "fpm",
+      unit: t("units.fpm"),
       icon: climbing ? (
         <ArrowUp className="size-3 text-emerald-300" aria-hidden />
       ) : descending ? (
@@ -100,7 +100,6 @@ export default function FlightHud({
           </div>
           <div
             className="flex items-center justify-center gap-1 text-sm font-semibold tabular-nums"
-            dir="ltr"
           >
             {item.icon}
             {item.value}

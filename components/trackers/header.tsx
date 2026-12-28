@@ -1,6 +1,6 @@
 import { CircuitBoard, Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/auth/permissions-provider";
 import type { FirmwareVersion, KPIS, Tracker } from "@/types/trackers";

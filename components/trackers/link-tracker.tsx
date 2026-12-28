@@ -25,12 +25,11 @@ import {
   CancelButton,
   ErrorNotice,
   Panel,
-  TrackerLabel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
 import { FormSelect, applyServerErrors, toItems } from "@/components/form/form-controls";
-import { aircraftLabel } from "./shared";
+import { aircraftLabel, TrackerLabel } from "./shared";
 import { useEngineers } from "@/components/common/engineers-provider";
 
 const FIELDS = ["aircraftId", "installedBy"] as const;

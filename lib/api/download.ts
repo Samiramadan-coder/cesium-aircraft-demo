@@ -1,6 +1,6 @@
 import "server-only";
 
-import { api } from "./client";
+import { api, type QueryParams } from "./client";
 import { ApiError, NetworkError } from "./errors";
 
 /**
@@ -11,9 +11,11 @@ import { ApiError, NetworkError } from "./errors";
 export async function proxyDownload(
   path: string,
   fallback: { filename: string; contentType: string },
+  query?: QueryParams,
 ): Promise<Response> {
   try {
     const file = await api.get(path, {
+      query,
       responseType: "stream",
       // Generating a file (a PDF especially) can take a while.
       timeout: 60_000,

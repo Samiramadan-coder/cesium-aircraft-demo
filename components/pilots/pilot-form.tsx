@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { addPilot, updatePilot } from "@/lib/actions/pilots";
 import { slugify } from "@/lib/slugify";
 import { createPilotSchema, type PilotValues } from "@/lib/validations/pilot";
@@ -19,7 +19,7 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "@/components/trackers/feedback";
+} from "@/components/common/feedback";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -163,7 +163,7 @@ export default function PilotForm({
       {trigger && <DialogTrigger render={trigger} />}
 
       <DialogContent
-        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl`}
+        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] sm:max-w-xl`}
       >
         <form
           noValidate

@@ -1,15 +1,7 @@
 {
   "Metadata": {
-    "title": "عرض تتبع الطائرات",
-    "description": "تتبع مباشر ثلاثي الأبعاد للطائرات ومناطق الطيران، مبني على Cesium و Next.js."
-  },
-  "HomePage": {
-    "nextLogoAlt": "شعار Next.js",
-    "vercelLogoAlt": "شعار Vercel",
-    "title": "للبدء، عدّل الملف <code>page.tsx</code>.",
-    "intro": "تبحث عن نقطة انطلاق أو مزيد من الإرشادات؟ تفضّل بزيارة <templates>القوالب</templates> أو مركز <learn>التعلّم</learn>.",
-    "deploy": "انشر الآن",
-    "docs": "التوثيق"
+    "title": "صقور الإمارات للطيران · تتبع الطيران",
+    "description": "تتبع مباشر للرحلات والمناطق والتنبيهات وساعات المحرك لصقور الإمارات للطيران."
   },
   "AircraftDemo": {
     "loadingGlobe": "جارٍ تحميل الكرة الأرضية ثلاثية الأبعاد…",
@@ -267,33 +259,14 @@
       "back": "العودة إلى الخريطة المباشرة"
     }
   },
-  "Pages": {
-    "comingSoon": "قريبًا",
-    "flights": {
-      "description": "ستظهر هنا الرحلات السابقة بمساراتها ومددها وإمكانية إعادة تشغيلها."
-    },
-    "zones": {
-      "description": "ستظهر هنا مناطق الطيران حول المطار وحدود الارتفاع لكل منها."
-    },
-    "alerts": {
-      "description": "ستظهر هنا مخالفات المناطق وانقطاع الإشارة وتنبيهات الطيران الأخرى."
-    },
-    "trackers": {
-      "description": "ستظهر هنا أجهزة التتبع المركّبة على كل طائرة وحالتها."
-    },
-    "engineHours": {
-      "description": "ستظهر هنا ساعات المحرك والطيران لكل طائرة لتخطيط الصيانة."
-    },
-    "profile": {
-      "description": "ستظهر هنا بيانات حسابك وتفضيلاتك."
-    },
-    "administration": {
-      "description": "سيظهر هنا موظفو النادي وأدوارهم وصلاحياتهم."
-    }
-  },
   "Common": {
     "retry": "حاول مرة أخرى",
-    "errorReference": "المرجع: {digest}"
+    "errorReference": "المرجع: {digest}",
+    "notFound": {
+      "title": "الصفحة غير موجودة",
+      "description": "هذه الصفحة غير موجودة. تأكد من العنوان أو ارجع إلى الخريطة المباشرة.",
+      "home": "الذهاب إلى الرحلات المباشرة"
+    }
   },
   "EngineHours": {
     "title": "ساعات المحرك والطيران",
@@ -341,7 +314,8 @@
     "emptyFleet": "لا توجد طائرات لعرضها بعد.",
     "status": {
       "onTrack": "في الموعد",
-      "dueSoon": "قريبة",
+      "upcoming": "قادمة",
+      "dueSoon": "مستحقة قريبًا",
       "overdue": "متأخرة"
     },
     "card": {
@@ -390,7 +364,7 @@
         "groundRun": "تشغيل أرضي",
         "checkride": "رحلة اختبار",
         "rental": "تأجير",
-        "trialFlight": "رحلة تجريبية",
+        "trial": "رحلة تجريبية",
         "navigation": "ملاحة",
         "test": "رحلة اختبار"
       },
@@ -499,6 +473,10 @@
       "apn": "APN",
       "powerSource": "مصدر الطاقة",
       "engineInput": "اكتشاف تشغيل المحرك",
+      "engineVoltageThreshold": "جهد تشغيل المحرك",
+      "engineOffDelaySec": "مهلة إيقاف المحرك",
+      "voltsUnit": "فولت",
+      "secondsUnit": "ث",
       "installedBy": "تم التركيب بواسطة",
       "registerInTraccar": "التسجيل في Traccar",
       "registerInTraccarHint": "إنشاء الجهاز أيضًا على خادم Traccar ليبدأ في إرسال المواقع.",
@@ -514,7 +492,9 @@
         "apnRequired": "أدخل الـ APN",
         "powerSourceRequired": "اختر مصدر الطاقة",
         "engineInputRequired": "اختر طريقة اكتشاف تشغيل المحرك",
-        "installedByRequired": "اختر من قام بالتركيب"
+        "installedByRequired": "اختر من قام بالتركيب",
+        "voltageInvalid": "أدخل جهدًا أكبر من 0",
+        "delayInvalid": "أدخل ثوانيَ صحيحة، 0 أو أكثر"
       },
       "editTitle": "تعديل الجهاز",
       "editDescription": "حدّث بيانات جهاز التتبع.",
@@ -599,16 +579,21 @@
     },
     "pingDialog": {
       "title": "اختبار الاتصال",
-      "sending": "جارٍ إرسال اختبار اتصال إلى الجهاز…",
-      "sent": "تم إرسال الاختبار. من المفترض أن يرد الجهاز خلال لحظات."
+      "sending": "جارٍ إرسال اختبار الاتصال وانتظار رد الجهاز…",
+      "responded": "ردّ الجهاز خلال {rtt} مللي ثانية.",
+      "noReply": "لا يوجد رد بعد. قد يكون الجهاز غير متصل أو خارج التغطية.",
+      "failed": "تعذر إرسال اختبار الاتصال إلى الجهاز."
     },
     "firmwareDialog": {
       "title": "فحص البرنامج الثابت",
       "current": "الإصدار المثبّت",
       "latest": "أحدث إصدار",
-      "checking": "جارٍ البحث عن تحديثات…",
+      "checking": "جارٍ سؤال الجهاز عن إصدار البرنامج الثابت…",
       "upToDate": "البرنامج الثابت محدّث.",
-      "updateAvailable": "يتوفر تحديث: {version}"
+      "updateAvailable": "يتوفر تحديث: {version}",
+      "noReply": "لا يوجد رد بعد. قد يكون الجهاز غير متصل أو خارج التغطية.",
+      "failed": "تعذر إرسال الفحص إلى الجهاز.",
+      "noLatest": "لم يُحدَّد أحدث إصدار لهذا الطراز."
     },
     "linkDialog": {
       "title": "ربط بطائرة",
@@ -660,7 +645,9 @@
       },
       "engineInputs": {
         "motion": "حساس الحركة",
-        "ignition": "سلك الإشعال"
+        "ignition": "سلك الإشعال",
+        "voltage": "جهد الكهرباء",
+        "voltageOrAirborne": "الجهد أو السرعة أو الارتفاع"
       }
     },
     "filters": {
@@ -680,7 +667,7 @@
   },
   "Flights": {
     "title": "سجل الرحلات",
-    "subtitle": "تصفح الرحلات المكتملة خلال آخر 30 يومًا، بما في ذلك المسارات والمدد وأحداث المناطق.",
+    "subtitle": "تصفح الرحلات المكتملة، بما في ذلك المسارات والمدد وأحداث المناطق.",
     "export": {
       "button": "تصدير",
       "csv": "تصدير CSV",
@@ -763,7 +750,12 @@
           "agl": "عن الأرض",
           "speed": "السرعة",
           "heading": "الاتجاه",
-          "verticalSpeed": "معدل الصعود"
+          "verticalSpeed": "معدل الصعود",
+          "units": {
+            "ft": "قدم",
+            "kt": "عقدة",
+            "fpm": "قدم/د"
+          }
         },
         "phase": {
           "label": "مرحلة الطيران: {phase}",
@@ -904,7 +896,7 @@
         "emailRequired": "أدخل البريد الإلكتروني",
         "emailInvalid": "أدخل بريداً إلكترونياً صحيحاً",
         "passwordRequired": "أدخل كلمة المرور",
-        "passwordTooShort": "يجب ألا تقل كلمة المرور عن 8 أحرف"
+        "passwordTooShort": "يجب ألا تقل كلمة المرور عن 10 أحرف"
       }
     }
   },
@@ -1269,9 +1261,17 @@
       "alertRecipients": "مستلمو التنبيهات",
       "secondsUnit": "ث",
       "knotsUnit": "عقدة",
+      "metersUnit": "م",
       "engineDetectionMethod": "طريقة اكتشاف المحرك",
       "dataRetentionMonths": "مدة الاحتفاظ بالبيانات",
       "monthsValue": "{count, plural, zero {# شهر} one {شهر واحد} two {شهران} few {# أشهر} many {# شهرًا} other {# شهر}}",
+      "landingTitle": "رصد الهبوط",
+      "landingDescription": "كيف يُفرَّق بين اللمس والإقلاع والتوقف ثم الإقلاع والتوقف الكامل. القيم الجديدة تنطبق على الهبوطات من الآن.",
+      "touchAndGoMaxGroundSec": "اللمس والإقلاع: أقصى زمن على الأرض",
+      "touchAndGoMinSpeedKt": "اللمس والإقلاع: أدنى سرعة",
+      "stopSpeedKt": "يُعتبر متوقفًا تحت",
+      "stopAndGoMaxSec": "توقف كامل بعد",
+      "runwayHalfWidthM": "نصف عرض المدرج",
       "engineMethods": {
         "ignition": "مدخل الإشعال"
       },
@@ -1282,7 +1282,8 @@
         "numberRequired": "أدخل رقمًا.",
         "wholeNumber": "استخدم رقمًا صحيحًا.",
         "positive": "يجب أن يكون أكبر من 0.",
-        "recipientsRequired": "اختر مستلمًا واحدًا على الأقل."
+        "recipientsRequired": "اختر مستلمًا واحدًا على الأقل.",
+        "outOfRange": "بين {min} و{max}."
       }
     },
     "aerodrome": {

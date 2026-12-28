@@ -4,16 +4,16 @@ import { useTransition } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { debounce, useQueryStates } from "nuqs";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import {
   ZONE_ACTIVE_VALUES,
   zonesSearchParams,
 } from "@/lib/search-params/zones";
+import { Input } from "@/components/ui/input";
 import {
   FilterSelect,
   inputClassName,
-} from "@/components/engine-flight-hours/filters";
-import { Input } from "@/components/ui/input";
+} from "@/components/common/filter-select";
 
 const ALL = "all";
 

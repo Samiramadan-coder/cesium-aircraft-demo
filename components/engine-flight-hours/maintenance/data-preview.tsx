@@ -2,16 +2,14 @@ import { useFormatter, useTranslations } from "next-intl";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { MaintenanceRecord } from "@/types/engine-flight-hours";
 import type { TrackedAircraft } from "@/types/tracking";
+import { AircraftName, useHours, useServiceType } from "../shared";
 import {
-  AircraftName,
   EMPTY,
   EmptyState,
-  HoursTable,
-  indexById,
+  DataTable,
   rowClassName,
-  useHours,
-  useServiceType,
-} from "../shared";
+} from "@/components/common/data-table";
+import { indexById } from "@/lib/utils";
 
 const COLUMNS = [
   { key: "date" },
@@ -51,7 +49,7 @@ export default function DataPreview({
   );
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({
         ...column,
         label: t(`columns.${column.key}`),
@@ -83,6 +81,6 @@ export default function DataPreview({
           </TableCell>
         </TableRow>
       ))}
-    </HoursTable>
+    </DataTable>
   );
 }

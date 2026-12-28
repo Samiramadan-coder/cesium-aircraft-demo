@@ -4,18 +4,18 @@ import { useTransition } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { debounce, useQueryStates } from "nuqs";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import {
   TRACKER_STATUSES,
   trackersSearchParams,
 } from "@/lib/search-params/trackers";
+import { Input } from "@/components/ui/input";
+import type { TrackedAircraft } from "@/types/tracking";
+import { SIM_CARRIERS, simLabel } from "./options";
 import {
   FilterSelect,
   inputClassName,
-} from "@/components/engine-flight-hours/filters";
-import { Input } from "@/components/ui/input";
-import type { TrackedAircraft } from "@/types/tracking";
-import { SIM_CARRIERS } from "./options";
+} from "@/components/common/filter-select";
 
 const ALL = "all";
 
@@ -49,7 +49,7 @@ export default function Filters({
   ];
   const operatorItems = [
     { value: ALL, label: t("filters.allOperators") },
-    ...SIM_CARRIERS.map(({ value }) => ({ value, label: value })),
+    ...SIM_CARRIERS.map(({ value }) => ({ value, label: simLabel(value) })),
   ];
   const aircraftItems = [
     { value: ALL, label: t("filters.allAircraft") },

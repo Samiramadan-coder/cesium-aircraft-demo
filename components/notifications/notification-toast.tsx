@@ -3,7 +3,7 @@
 import { MapPin, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Toaster, toast } from "sonner";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import {
   SEVERITY_ICON,

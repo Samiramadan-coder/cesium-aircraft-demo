@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Eye, History, RotateCcw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { restoreZoneVersion } from "@/lib/actions/zones";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/components/auth/permissions-provider";
 import ConfirmDialog from "@/components/trackers/confirm-dialog";
-import { richTags } from "@/components/trackers/feedback";
+import { richTags } from "@/components/common/feedback";
 import { DATE_TIME_FORMAT } from "@/components/trackers/shared";
 import type { ZoneSnapshot, ZoneVersion } from "@/types/tracking";
 

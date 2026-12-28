@@ -28,9 +28,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
-  // The administration pages used to be at the misspelt /adminstration.
+  // The administration pages used to be at the misspelt /adminstration, and
+  // the alert recipients at /alert-recepient.
   async redirects() {
     return [
+      {
+        source: "/:locale(en|ar)/administration/alert-recepient",
+        destination: "/:locale/administration/alert-recipients",
+        permanent: true,
+      },
+      {
+        source: "/administration/alert-recepient",
+        destination: "/administration/alert-recipients",
+        permanent: true,
+      },
       {
         source: "/:locale(en|ar)/adminstration/:path*",
         destination: "/:locale/administration/:path*",

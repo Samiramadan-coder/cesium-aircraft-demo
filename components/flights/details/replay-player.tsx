@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Pause, Play, PlaneLanding, PlaneTakeoff, RotateCcw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { AirfieldLayout, FlightZone } from "@/types/aircraft";
 import type { FlightAlert, ReplayGap, ReplayPoint } from "@/types/flights";
@@ -169,7 +169,7 @@ export default function ReplayPlayer({
 
   return (
     <div className="space-y-4">
-      <div className="relative h-[max(26rem,min(70vh,46rem))] overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+      <div className="@container relative h-[max(26rem,min(70vh,46rem))] overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         {mapFailed ? (
           <p className="flex h-full items-center justify-center text-sm text-foreground-2">
             {t("mapUnavailable")}
@@ -228,8 +228,9 @@ export default function ReplayPlayer({
           </Button>
 
           {/* The visible track sits under a transparent native range input,
-              which handles dragging, clicking and the keyboard. */}
-          <div className="relative h-5 flex-1">
+              which handles dragging, clicking and the keyboard. Time runs
+              left to right in both languages, like the charts below. */}
+          <div className="relative h-5 flex-1" dir="ltr">
             <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-card-2" />
             <div
               className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"

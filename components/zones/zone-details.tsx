@@ -1,21 +1,15 @@
-import { ArrowLeft } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
-import { DATE_TIME_FORMAT, EMPTY } from "@/components/trackers/shared";
+import { BackLink as Back } from "@/components/common/back-link";
+import {
+  DATE_TIME_FORMAT,
+} from "@/components/trackers/shared";
 import type { TrackedZone } from "@/types/tracking";
 import { ZoneStatusBadge, useLabel, useZoneName } from "./shared";
+import { EMPTY } from "@/components/common/data-table";
 
 export function BackLink() {
   const t = useTranslations("Zones.details");
-  return (
-    <Link
-      href="/zones"
-      className="inline-flex items-center gap-1.5 text-sm text-foreground-2 hover:text-foreground"
-    >
-      <ArrowLeft className="size-4 rtl:rotate-180" />
-      {t("back")}
-    </Link>
-  );
+  return <Back href="/zones">{t("back")}</Back>;
 }
 
 /** "← Back to zones", the zone's colour, name, status and type. */

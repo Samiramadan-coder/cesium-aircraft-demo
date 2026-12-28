@@ -17,7 +17,6 @@ import type {
 } from "@/types/aircraft";
 import {
   type Cesium,
-  FEET_TO_METERS,
   createViewer,
   loadCesium,
 } from "@/lib/aircraft/cesium";
@@ -53,11 +52,14 @@ import {
   type TextImage,
 } from "@/lib/aircraft/text-image";
 import {
-  getAircraftZoneState,
-  zoneLabelPoint,
-  zoneOutlineContains,
-} from "@/lib/aircraft/zones";
+  addDropLine,
+  keepTargetAboveGround,
+  propellerRotation as turnPropeller,
+  whenSceneLoaded,
+} from "@/lib/aircraft/scene-parts";
 import { attachSceneLighting } from "@/lib/aircraft/lighting";
+import { createAirfieldLayer } from "@/lib/aircraft/airfield-layer";
+import { createZoneLayer } from "@/lib/aircraft/zone-layer";
 import { addModelLights, loadModelPoints, type ModelPoints } from "@/lib/aircraft/model-lights";
 
 // Smooth playback: each aircraft is drawn a little in the past, so there is
@@ -98,8 +100,6 @@ const DATA_AGE_ALERT_S = 20;
 const RECENT_BRIGHT_S = 60;
 const RECENT_TRAIL_S = 180;
 const RECENT_TAIL_ALPHA = 0.3;
-/** The line down to the ground is drawn above this height. */
-const DROP_LINE_MIN_AGL_FT = 15;
 /**
  * No fix for this long (when the backend sends no signal-loss timeout): the
  * aircraft is drawn as a ghost at its last known position, so one held in
@@ -138,10 +138,6 @@ const NUDGE_EASE_TIME_S = 0.12;
 /** The free camera stops zooming in this close to what it looks at. */
 const MIN_ZOOM_DISTANCE_M = 30;
 const MAX_ZOOM_DISTANCE_M = 2_000_000;
-
-/** Propeller turn rate while the engine runs, radians per second. Slower
- * than real (which would strobe at 60 fps), but reads as spinning. */
-const PROPELLER_RAD_PER_S = 14;
 
 /** Text the map draws itself, in the page's language. */
 export type AircraftMapLabels = {
@@ -220,56 +216,6 @@ type AircraftTrack = {
   lastReport: AircraftUpdate | undefined;
 };
 
-type ZoneAlert = "idle" | "approaching" | "inside";
-
-type ZoneRecord = {
-  zone: FlightZone;
-  entity: CesiumModule.Entity;
-  /** Aircraft currently inside or approaching this zone, by aircraft id. */
-  aircraftStates: Map<string, "inside" | "approaching">;
-  /** Fill for the zone's alert state, before the camera fade. */
-  baseFill: CesiumModule.Color;
-  /** Fill drawn: baseFill, made fainter while the camera is in or near. */
-  fill: CesiumModule.Color;
-  outline: CesiumModule.Color;
-  /** Where the camera is relative to the zone. */
-  view: ZoneCameraView;
-};
-
-/** The camera inside a zone, near it, or away from it. */
-type ZoneCameraView = "inside" | "near" | "away";
-
-const ZONE_COLORS: Record<NonNullable<FlightZone["type"]>, string> = {
-  normal: "#34d399",
-  warning: "#fbbf24",
-  restricted: "#f87171",
-};
-
-const ZONE_FILL_ALPHA: Record<ZoneAlert, number> = {
-  idle: 0.14,
-  approaching: 0.26,
-  inside: 0.4,
-};
-
-/**
- * Most a zone fill may show while the camera is inside it or near it: a
- * tinted volume around the camera would color the whole view.
- */
-const ZONE_CAMERA_ALPHA: Record<ZoneCameraView, number> = {
-  inside: 0.03,
-  near: 0.08,
-  away: 1,
-};
-/** Closer than this to a zone's walls, floor or ceiling is near, meters. */
-const ZONE_NEAR_M = 300;
-
-/** The follow camera never looks at a point further below the aerodrome than this, meters. */
-const CHASE_MAX_BELOW_GROUND_M = 20;
-
-/** The map is shown once the 3D tiles stay loaded this many frames in a row... */
-const LOADED_FRAMES = 10;
-/** ...or after this long, whatever has loaded. */
-const LOAD_TIMEOUT_MS = 12_000;
 
 /** Dashed line across a signal gap: GPS lost, or nothing received. */
 const GAP_COLORS = { gpsLost: "#fbbf24", noData: "#a3a3a3" } as const;
@@ -290,12 +236,6 @@ const TRAIL_STATUS_COLORS: Record<string, string> = {
 /** Camera distance for flyTo, meters. */
 const FLY_TO_RANGE_M = 2_500;
 
-/** Drawn width of the runway line, pixels. */
-const RUNWAY_WIDTH_PX = 8;
-/** Lines on the aerodrome surface sit this far above it, so the 3D tiles do
- * not swallow them. */
-const SURFACE_LIFT_M = 0.3;
-
 const feet = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 function createAircraftScene(
@@ -311,22 +251,7 @@ function createAircraftScene(
 
   // The map is shown once the 3D world in view has loaded (the tiles stay
   // loaded for a few frames in a row), or after a timeout.
-  let loadedFrames = 0;
-  let loadedReported = false;
-  const loadStartedAt = performance.now();
-  const removeLoadedListener = scene.postRender.addEventListener(() => {
-    if (loadedReported) return;
-    let tilesLoaded = scene.globe.show ? scene.globe.tilesLoaded : false;
-    for (let i = 0; i < scene.primitives.length; i++) {
-      const primitive = scene.primitives.get(i);
-      if (primitive instanceof Cesium.Cesium3DTileset) tilesLoaded = primitive.tilesLoaded;
-    }
-    loadedFrames = tilesLoaded ? loadedFrames + 1 : 0;
-    if (loadedFrames >= LOADED_FRAMES || performance.now() - loadStartedAt > LOAD_TIMEOUT_MS) {
-      loadedReported = true;
-      onLoaded();
-    }
-  });
+  const removeLoadedListener = whenSceneLoaded(Cesium, scene, onLoaded);
 
   // Sunlight and shadows by day, light from the camera at night.
   const removeLighting = attachSceneLighting(Cesium, viewer, center);
@@ -509,306 +434,15 @@ function createAircraftScene(
   let selectedId: string | null = null;
   let cameraMode: CameraMode = "free";
 
-  // zone id -> its entity and current alert state. Zones are drawn as true
-  // 3D volumes: a polygon extruded from the zone's floor to its ceiling.
-  const zoneRecords = new Map<string, ZoneRecord>();
 
-  function applyZoneView(record: ZoneRecord) {
-    const alpha = Math.min(record.baseFill.alpha, ZONE_CAMERA_ALPHA[record.view]);
-    record.fill =
-      alpha === record.baseFill.alpha
-        ? record.baseFill
-        : record.baseFill.withAlpha(alpha);
-  }
+  // Zones as 3D volumes, coloured by the aircraft in or near them.
+  const zoneLayer = createZoneLayer(Cesium, viewer, groundModel, () =>
+    Array.from(tracks, ([id, track]) => [id, track.lastReport] as const),
+  );
 
-  // Each frame: is the camera inside a zone, near one, or away? Only a
-  // change restyles the zone.
-  const cameraCartographic = new Cesium.Cartographic();
-  const removeZoneFadeListener = scene.preRender.addEventListener(() => {
-    if (zoneRecords.size === 0) return;
-    const at = Cesium.Cartographic.fromCartesian(
-      camera.positionWC,
-      undefined,
-      cameraCartographic,
-    );
-    if (!at) return;
-    const point = {
-      lat: Cesium.Math.toDegrees(at.latitude),
-      lng: Cesium.Math.toDegrees(at.longitude),
-    };
-    for (const record of zoneRecords.values()) {
-      const floorM = groundModel.zoneHeight(record.zone.minAltitude);
-      const ceilingM = groundModel.zoneHeight(record.zone.maxAltitude);
-      let view: ZoneCameraView = "away";
-      if (at.height >= floorM - ZONE_NEAR_M && at.height <= ceilingM + ZONE_NEAR_M) {
-        const { inside, distanceToEdge } = zoneOutlineContains(point, record.zone);
-        view =
-          inside && at.height >= floorM && at.height <= ceilingM
-            ? "inside"
-            : inside || distanceToEdge <= ZONE_NEAR_M
-              ? "near"
-              : "away";
-      }
-      if (view !== record.view) {
-        record.view = view;
-        applyZoneView(record);
-      }
-    }
-  });
+  // The home aerodrome: runway, circuit and reference point.
+  const airfield = createAirfieldLayer(Cesium, viewer, groundModel);
 
-  function styleZone(record: ZoneRecord) {
-    const states = Array.from(record.aircraftStates.values());
-    const alert: ZoneAlert = states.includes("inside")
-      ? "inside"
-      : states.length > 0
-        ? "approaching"
-        : "idle";
-    const type = record.zone.type ?? "normal";
-    const violation = type === "restricted" && alert === "inside";
-    const base = Cesium.Color.fromCssColorString(
-      record.zone.color ?? ZONE_COLORS[type],
-    );
-
-    // Read by the entity's callback properties, so a state change only
-    // recolors the existing geometry instead of rebuilding it.
-    record.baseFill = base.withAlpha(violation ? 0.55 : ZONE_FILL_ALPHA[alert]);
-    applyZoneView(record);
-    record.outline = violation
-      ? Cesium.Color.WHITE
-      : base.withAlpha(alert === "idle" ? 0.7 : 1);
-
-    const { name, minAltitude, maxAltitude } = record.zone;
-    const text = `${name}\n${feet.format(minAltitude)} ft – ${feet.format(maxAltitude)} ft`;
-    record.entity.label!.text = new Cesium.ConstantProperty(
-      violation ? `${text}\nVIOLATION` : text,
-    );
-  }
-
-  /** Re-evaluates one aircraft against one zone; true if the zone changed. */
-  function evaluateZone(
-    record: ZoneRecord,
-    aircraftId: string,
-    report: AircraftUpdate,
-  ) {
-    const state = getAircraftZoneState(report, record.zone);
-    const previous = record.aircraftStates.get(aircraftId);
-    const next =
-      state === "inside" || state === "approaching" ? state : undefined;
-    if (next === previous) return false;
-    if (next) record.aircraftStates.set(aircraftId, next);
-    else record.aircraftStates.delete(aircraftId);
-    return true;
-  }
-
-  function createZone(zone: FlightZone): ZoneRecord {
-    const { coordinates, minAltitude, maxAltitude } = zone;
-    const labelPoint = zoneLabelPoint(coordinates);
-
-    const entity = viewer.entities.add({
-      name: zone.name,
-      position: Cesium.Cartesian3.fromDegrees(
-        labelPoint.lng,
-        labelPoint.lat,
-        groundModel.zoneHeight(maxAltitude),
-      ),
-      polygon: {
-        hierarchy: new Cesium.PolygonHierarchy(
-          Cesium.Cartesian3.fromDegreesArray(
-            coordinates.flatMap((c) => [c.lng, c.lat]),
-          ),
-          zone.holes?.map(
-            (hole) =>
-              new Cesium.PolygonHierarchy(
-                Cesium.Cartesian3.fromDegreesArray(
-                  hole.flatMap((c) => [c.lng, c.lat]),
-                ),
-              ),
-          ),
-        ),
-        // Zone altitudes are in feet AMSL; Cesium heights are in meters
-        // above the ellipsoid.
-        height: groundModel.zoneHeight(minAltitude),
-        extrudedHeight: groundModel.zoneHeight(maxAltitude),
-        material: new Cesium.ColorMaterialProperty(
-          new Cesium.CallbackProperty(() => record.fill, false),
-        ),
-        outline: true,
-        outlineColor: new Cesium.CallbackProperty(() => record.outline, false),
-      },
-      label: {
-        font: "12px sans-serif",
-        showBackground: true,
-        backgroundColor: Cesium.Color.BLACK.withAlpha(0.55),
-        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-        pixelOffset: new Cesium.Cartesian2(0, -6),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-    });
-
-    entity.show = zonesVisible;
-    const record: ZoneRecord = {
-      zone,
-      entity,
-      aircraftStates: new Map(),
-      baseFill: Cesium.Color.TRANSPARENT,
-      view: "away",
-      fill: Cesium.Color.TRANSPARENT,
-      outline: Cesium.Color.TRANSPARENT,
-    };
-    for (const [id, track] of tracks) {
-      if (track.lastReport) evaluateZone(record, id, track.lastReport);
-    }
-    styleZone(record);
-    return record;
-  }
-
-  // Syncs the scene with a zone list: adds new zones, rebuilds only the ones
-  // whose definition changed (a new object for the same id) and removes the
-  // ones that are gone.
-  function setZones(zones: FlightZone[]) {
-    const ids = new Set(zones.map((zone) => zone.id));
-    for (const [id, record] of zoneRecords) {
-      if (ids.has(id)) continue;
-      viewer.entities.remove(record.entity);
-      zoneRecords.delete(id);
-    }
-    for (const zone of zones) {
-      const existing = zoneRecords.get(zone.id);
-      if (existing?.zone === zone) continue;
-      if (existing) viewer.entities.remove(existing.entity);
-      zoneRecords.set(zone.id, createZone(zone));
-    }
-  }
-
-  // The home aerodrome: runway, circuit and reference point, draped on the
-  // ground. Rebuilt when the layout changes; hidden as a whole on request.
-  let airfieldEntities: CesiumModule.Entity[] = [];
-  let airfieldVisible = true;
-
-  function setAirfield(layout: AirfieldLayout | null) {
-    for (const entity of airfieldEntities) viewer.entities.remove(entity);
-    airfieldEntities = [];
-    if (!layout) return;
-
-    // On the measured aerodrome surface, not clampToGround: draped lines are
-    // built in a Cesium worker that fetches
-    // Assets/approximateTerrainHeights.json, and when the server refuses that
-    // request the whole scene stops with a render error. Hidden until the
-    // surface is measured.
-    const toDegrees = (points: Array<{ lat: number; lng: number }>) => {
-      let builtFor: number | null = null;
-      let positions: CesiumModule.Cartesian3[] = [];
-      return new Cesium.CallbackProperty(() => {
-        const groundM = groundModel.aerodromeGroundM;
-        if (groundM === null || groundM === undefined) return [];
-        if (builtFor !== groundM) {
-          builtFor = groundM;
-          positions = Cesium.Cartesian3.fromDegreesArrayHeights(
-            points.flatMap((p) => [p.lng, p.lat, groundM + SURFACE_LIFT_M]),
-          );
-        }
-        return positions;
-      }, false);
-    };
-
-    const thresholds = layout.runwayThresholds;
-    if (thresholds.length >= 2) {
-      airfieldEntities.push(
-        viewer.entities.add({
-          name: `${layout.icao} runway`,
-          polyline: {
-            positions: toDegrees(thresholds.map((t) => t.threshold)),
-            width: RUNWAY_WIDTH_PX,
-            material:
-              Cesium.Color.fromCssColorString("#e5e7eb").withAlpha(0.85),
-            depthFailMaterial:
-              Cesium.Color.fromCssColorString("#e5e7eb").withAlpha(0.85),
-          },
-        }),
-      );
-    }
-    for (const { designator, threshold } of thresholds) {
-      airfieldEntities.push(
-        viewer.entities.add({
-          name: `RWY ${designator}`,
-          position: Cesium.Cartesian3.fromDegrees(threshold.lng, threshold.lat),
-          label: {
-            text: designator,
-            font: "bold 12px monospace",
-            fillColor: Cesium.Color.WHITE,
-            showBackground: true,
-            backgroundColor: Cesium.Color.BLACK.withAlpha(0.6),
-            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
-            // Only up close: from the overview they sat on the OMEF,
-            // zone and aircraft labels.
-            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(
-              0,
-              8_000,
-            ),
-          },
-        }),
-      );
-    }
-
-    if (layout.circuitPattern.length >= 2) {
-      airfieldEntities.push(
-        viewer.entities.add({
-          name: `${layout.icao} circuit`,
-          polyline: {
-            positions: toDegrees(layout.circuitPattern),
-            width: 2,
-            material: new Cesium.PolylineDashMaterialProperty({
-              color: Cesium.Color.fromCssColorString("#38bdf8"),
-              dashLength: 16,
-            }),
-            depthFailMaterial: new Cesium.PolylineDashMaterialProperty({
-              color: Cesium.Color.fromCssColorString("#38bdf8"),
-              dashLength: 16,
-            }),
-          },
-        }),
-      );
-    }
-
-    const { lat, lng } = layout.referencePoint;
-    airfieldEntities.push(
-      viewer.entities.add({
-        name: layout.icao,
-        position: Cesium.Cartesian3.fromDegrees(lng, lat),
-        point: {
-          pixelSize: 7,
-          color: Cesium.Color.fromCssColorString("#38bdf8"),
-          outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 1.5,
-          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-        label: {
-          text: layout.icao,
-          font: "bold 12px sans-serif",
-          showBackground: true,
-          backgroundColor: Cesium.Color.BLACK.withAlpha(0.6),
-          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          pixelOffset: new Cesium.Cartesian2(0, -10),
-          heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-      }),
-    );
-    setAirfieldVisible(airfieldVisible);
-  }
-
-  function setAirfieldVisible(visible: boolean) {
-    airfieldVisible = visible;
-    for (const entity of airfieldEntities) entity.show = visible;
-  }
-
-  let zonesVisible = true;
-  function setZonesVisible(visible: boolean) {
-    zonesVisible = visible;
-    for (const record of zoneRecords.values()) record.entity.show = visible;
-  }
 
   // Off: only the last few minutes of each aircraft's route are drawn; the
   // history, frozen routes and gap lines show with "Full track".
@@ -872,7 +506,7 @@ function createAircraftScene(
     reason: keyof typeof GAP_COLORS,
     onGround: boolean,
   ) {
-    // Not clampToGround (see SURFACE_LIFT_M): both ends are on the ground
+    // Not clampToGround (see lib/aircraft/airfield-layer.ts): both ends are on the ground
     // model already when on the ground.
     const material = new Cesium.PolylineDashMaterialProperty({
       color: Cesium.Color.fromCssColorString(GAP_COLORS[reason]).withAlpha(0.8),
@@ -962,7 +596,7 @@ function createAircraftScene(
           width: 6,
           // Taxiing: toHeight puts it on the measured surface (runway,
           // apron) rather than at GPS height, which is meters off near the
-          // ground. Not clampToGround (see SURFACE_LIFT_M); depthFailMaterial
+          // ground. Not clampToGround (see lib/aircraft/airfield-layer.ts); depthFailMaterial
           // shows it where the 3D tiles cover it.
           material: new Cesium.PolylineGlowMaterialProperty({
             glowPower: 0.2,
@@ -1157,19 +791,10 @@ function createAircraftScene(
     track: AircraftTrack,
     time: CesiumModule.JulianDate,
   ) {
-    if (
-      isStale(track) ||
-      (track.engine.getValue(playbackTime(track, time)) ?? 0) < 0.5
-    ) {
-      return Cesium.Quaternion.IDENTITY;
-    }
-    const angle =
-      (time.secondsOfDay * PROPELLER_RAD_PER_S) % Cesium.Math.TWO_PI;
-    return Cesium.Quaternion.fromAxisAngle(
-      Cesium.Cartesian3.UNIT_X,
-      angle,
-      propellerScratch,
-    );
+    const running =
+      !isStale(track) &&
+      (track.engine.getValue(playbackTime(track, time)) ?? 0) >= 0.5;
+    return turnPropeller(Cesium, time, running, propellerScratch);
   }
 
   // On the ground, Cesium puts the model on the actual surface under it
@@ -1396,42 +1021,12 @@ function createAircraftScene(
       },
     });
 
-    // A thin line from the aircraft down to the ground, in the air, so its
-    // height reads at a glance from any angle.
-    const dropTop = new Cesium.Cartesian3();
-    const dropCartographic = new Cesium.Cartographic();
-    const dropLineEntity = viewer.entities.add({
-      polyline: {
-        positions: new Cesium.CallbackProperty((time) => {
-          const top = position.getValue(playbackTime(track, time!), dropTop);
-          if (!top) return [];
-          const at = Cesium.Cartographic.fromCartesian(
-            top,
-            undefined,
-            dropCartographic,
-          );
-          if (!at) return [];
-          const groundM =
-            groundModel.aerodromeGroundM ??
-            at.height - (track.lastAglFt ?? 0) * FEET_TO_METERS;
-          return [
-            Cesium.Cartesian3.clone(top),
-            Cesium.Cartesian3.fromRadians(at.longitude, at.latitude, groundM),
-          ];
-        }, false),
-        show: new Cesium.CallbackProperty(
-          (time) =>
-            (track.ground.getValue(playbackTime(track, time!)) ?? 1) < 0.5 &&
-            (track.lastAglFt ?? 0) > DROP_LINE_MIN_AGL_FT,
-          false,
-        ),
-        width: 1.5,
-        arcType: Cesium.ArcType.NONE,
-        material: new Cesium.PolylineDashMaterialProperty({
-          color: Cesium.Color.WHITE.withAlpha(0.55),
-          dashLength: 8,
-        }),
-      },
+    // A thin line from the aircraft down to the ground, in the air.
+    const dropLineEntity = addDropLine(Cesium, viewer, groundModel, {
+      top: (time, result) => position.getValue(playbackTime(track, time), result),
+      aglFt: () => track.lastAglFt ?? 0,
+      airborne: (time) =>
+        (track.ground.getValue(playbackTime(track, time)) ?? 1) < 0.5,
     });
 
     const track: AircraftTrack = {
@@ -1631,13 +1226,12 @@ function createAircraftScene(
     if (!track || !target) return;
     // A wrong position (bad fix, model not placed yet) must not take the
     // camera under the ground: look at the aerodrome's surface instead.
-    const groundM = groundModel.aerodromeGroundM;
-    if (groundM !== undefined) {
-      const at = Cesium.Cartographic.fromCartesian(target, undefined, chaseCartographic);
-      if (at && at.height < groundM - CHASE_MAX_BELOW_GROUND_M) {
-        Cesium.Cartesian3.fromRadians(at.longitude, at.latitude, groundM, undefined, target);
-      }
-    }
+    keepTargetAboveGround(
+      Cesium,
+      target,
+      groundModel.aerodromeGroundM,
+      chaseCartographic,
+    );
 
     if (chase.locked) {
       // Keep what the user did with the mouse since the last frame.
@@ -1933,9 +1527,7 @@ function createAircraftScene(
     track.lastReport = update;
     setAircraftLabel(track, update, onGround, altitudeFt);
 
-    for (const record of zoneRecords.values()) {
-      if (evaluateZone(record, update.id, update)) styleZone(record);
-    }
+    zoneLayer.report(update.id, update);
 
     if (isNew && update.id === selectedId && cameraMode === "follow") {
       followSelectedAircraft();
@@ -1977,9 +1569,7 @@ function createAircraftScene(
     clearGaps(track);
     tracks.delete(id);
     clearTrail(id);
-    for (const record of zoneRecords.values()) {
-      if (record.aircraftStates.delete(id)) styleZone(record);
-    }
+    zoneLayer.forget(id);
   }
 
   function setSelectedAircraft(id: string | null) {
@@ -2070,7 +1660,7 @@ function createAircraftScene(
 
   function destroy() {
     removeLoadedListener();
-    removeZoneFadeListener();
+    zoneLayer.destroy();
     removeLighting();
     removeChaseListener();
     removeTimeListener();
@@ -2086,10 +1676,10 @@ function createAircraftScene(
     removeAircraft,
     resetCamera,
     nudgeCamera,
-    setZones,
-    setAirfield,
-    setAirfieldVisible,
-    setZonesVisible,
+    setZones: zoneLayer.set,
+    setAirfield: airfield.set,
+    setAirfieldVisible: airfield.setVisible,
+    setZonesVisible: zoneLayer.setVisible,
     setFullTrack,
     setTrail,
     setFlightStart,

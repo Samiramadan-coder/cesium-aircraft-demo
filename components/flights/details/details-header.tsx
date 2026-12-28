@@ -1,10 +1,9 @@
-import { ArrowLeft } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   ComplianceBadge,
   useFlightType,
 } from "@/components/engine-flight-hours/shared";
-import { Link } from "@/i18n/navigation";
+import { BackLink as Back } from "@/components/common/back-link";
 import type { Flight } from "@/types/flights";
 import DetailsActions from "./details-actions";
 
@@ -43,13 +42,5 @@ export default function DetailsHeader({ flight }: { flight: Flight }) {
 
 export function BackLink() {
   const t = useTranslations("Flights.details");
-  return (
-    <Link
-      href="/flights"
-      className="inline-flex items-center gap-1.5 text-sm text-foreground-2 hover:text-foreground print:hidden"
-    >
-      <ArrowLeft className="size-4 rtl:rotate-180" />
-      {t("back")}
-    </Link>
-  );
+  return <Back href="/flights">{t("back")}</Back>;
 }

@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import type { TrackedZone } from "@/types/tracking";
 

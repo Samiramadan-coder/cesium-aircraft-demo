@@ -14,27 +14,42 @@ import {
 
 // Brand fonts: Big Shoulders for display headings, Hanken Grotesk for text.
 const bigShoulders = Big_Shoulders({
-  variable: "--ff-big-shoulders",
   subsets: ["latin"],
 });
 
 const hankenGrotesk = Hanken_Grotesk({
-  variable: "--ff-hanken-grotesk",
   subsets: ["latin"],
 });
 
 // Tabular flight data (altitude, coordinates, ...).
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
 // The brand fonts have no Arabic glyphs; this is the fallback for Arabic text.
 const notoSansArabic = Noto_Sans_Arabic({
-  variable: "--font-arabic",
   subsets: ["arabic"],
   preload: false,
 });
+
+/**
+ * A font stack with Noto Sans Arabic right after `font` itself, before the
+ * size-adjusted fallback next/font adds for it. That fallback is local Arial,
+ * which has Arabic letters: after it, Arabic text came out in Arial, not in
+ * Noto Sans Arabic. (Turbopack ignores `adjustFontFallback: false`.)
+ */
+function withArabic(font: { style: { fontFamily: string } }) {
+  const [primary, ...fallbacks] = font.style.fontFamily.split(/,\s*/);
+  const [arabic, ...arabicFallbacks] =
+    notoSansArabic.style.fontFamily.split(/,\s*/);
+  return [primary, arabic, ...fallbacks, ...arabicFallbacks].join(", ");
+}
+
+const fontStacks = {
+  "--font-stack-display": withArabic(bigShoulders),
+  "--font-stack-text": withArabic(hankenGrotesk),
+  "--font-stack-mono": withArabic(geistMono),
+} as React.CSSProperties;
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -63,7 +78,8 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       dir={getDirection(locale)}
-      className={`${bigShoulders.variable} ${hankenGrotesk.variable} ${geistMono.variable} ${notoSansArabic.variable} h-full antialiased`}
+      className="h-full antialiased"
+      style={fontStacks}
     >
       <body className="min-h-full flex flex-col">
         <NuqsAdapter>

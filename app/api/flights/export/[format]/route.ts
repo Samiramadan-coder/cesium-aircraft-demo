@@ -1,13 +1,21 @@
+import type { NextRequest } from "next/server";
 import { proxyDownload } from "@/lib/api/download";
+import {
+  loadFlightsSearchParams,
+  toFlightsQuery,
+} from "@/lib/search-params/flights";
 
 const FORMATS: Record<string, string> = {
   csv: "text/csv; charset=utf-8",
   pdf: "application/pdf",
 };
 
-/** The flight history export (CSV or PDF). */
+/**
+ * The flight history export (CSV or PDF) of the filtered list: the page's
+ * own query string (range, aircraft, pilot…) is passed on, without the page.
+ */
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: RouteContext<"/api/flights/export/[format]">,
 ) {
   const { format } = await params;
@@ -15,8 +23,12 @@ export async function GET(
     return new Response(null, { status: 404 });
   }
 
-  return proxyDownload(`/v1/tracking/flights/export.${format}`, {
-    filename: `flights.${format}`,
-    contentType: FORMATS[format],
-  });
+  const filters = loadFlightsSearchParams(request.nextUrl.searchParams);
+  const query = { ...toFlightsQuery(filters), page: undefined };
+
+  return proxyDownload(
+    `/v1/tracking/flights/export.${format}`,
+    { filename: `flights.${format}`, contentType: FORMATS[format] },
+    query,
+  );
 }

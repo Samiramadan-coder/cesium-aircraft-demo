@@ -11,8 +11,8 @@ import type { LiveTrackingSnapshot } from "@/types/tracking";
 export const dynamic = "force-dynamic";
 
 /**
- * Latest position of every aircraft, polled by the live map until the
- * backend offers a WebSocket feed.
+ * Latest position of every aircraft. The live map polls it as a fallback:
+ * every 3 s while Reverb is down, every 60 s while it's up (KPIs, catch-up).
  */
 export async function GET() {
   try {

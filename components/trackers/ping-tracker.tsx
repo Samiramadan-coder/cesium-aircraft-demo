@@ -15,10 +15,10 @@ import type { Tracker } from "@/types/trackers";
 import {
   CancelButton,
   Notice,
-  TrackerLabel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
+import { TrackerLabel } from "./shared";
 import { useLoad } from "@/hooks/use-load";
 
 /** Sends a test ping as soon as it opens and shows the result. */
@@ -51,9 +51,16 @@ export default function PingTracker({
           {state.status === "loading" && (
             <Notice tone="pending">{t("sending")}</Notice>
           )}
-          {state.status === "ready" && (
-            <Notice tone="success">{t("sent")}</Notice>
-          )}
+          {state.status === "ready" &&
+            (state.data.status === "responded" ? (
+              <Notice tone="success">
+                {t("responded", { rtt: state.data.rttMs ?? "?" })}
+              </Notice>
+            ) : state.data.status === "failed" ? (
+              <Notice tone="danger">{t("failed")}</Notice>
+            ) : (
+              <Notice tone="warning">{t("noReply")}</Notice>
+            ))}
           {state.status === "error" && (
             <Notice tone="danger">{state.message}</Notice>
           )}
@@ -61,7 +68,8 @@ export default function PingTracker({
 
         <DialogFooter className={dialogFooterClassName}>
           <CancelButton>{tCommon("close")}</CancelButton>
-          {state.status === "error" && (
+          {(state.status === "error" ||
+            (state.status === "ready" && state.data.status !== "responded")) && (
             <Button type="button" onClick={retry}>
               {tCommon("retry")}
             </Button>

@@ -2,7 +2,7 @@
 
 import { memo } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   ChartContainer,
   ChartTooltip,
@@ -37,6 +37,10 @@ const TelemetryChart = memo(function TelemetryChart({
 }) {
   const t = useTranslations("Flights.details.telemetry");
   const format = useFormatter();
+  // SVG text inherits the page direction, which flips its anchor: in Arabic
+  // "end" is the text's left side, so a label at the right edge ran out of
+  // the chart. "start" is its right side there.
+  const rtl = useLocale() === "ar";
 
   const config = { [metric]: { label, color } } satisfies ChartConfig;
 
@@ -63,11 +67,20 @@ const TelemetryChart = memo(function TelemetryChart({
               stroke="var(--danger)"
               strokeDasharray="4 4"
               ifOverflow="extendDomain"
-              label={{
-                value: t("ceiling", { value: format.number(ceilingFt) }),
-                position: "insideTopRight",
-                fill: "var(--muted)",
-                fontSize: 10,
+              label={({ viewBox }) => {
+                const box = viewBox as { x: number; y: number; width: number };
+                return (
+                  <text
+                    x={box.x + box.width - 5}
+                    y={box.y + 5}
+                    textAnchor={rtl ? "start" : "end"}
+                    dominantBaseline="hanging"
+                    fill="var(--muted)"
+                    fontSize={10}
+                  >
+                    {t("ceiling", { value: format.number(ceilingFt) })}
+                  </text>
+                );
               }}
             />
           )}

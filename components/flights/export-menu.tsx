@@ -16,12 +16,15 @@ const itemClassName =
 /**
  * A full browser request, not a client-side navigation: the route answers
  * with `Content-Disposition: attachment`, so the file downloads and the page
- * stays put.
+ * stays put. The page's query string carries the filters, so the file
+ * holds the flights the list shows.
  */
 function download(format: "csv" | "pdf") {
   // It's an API route, not a page, so the router can't handle it.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign(`/api/flights/export/${format}`);
+  window.location.assign(
+    `/api/flights/export/${format}${window.location.search}`,
+  );
 }
 
 export default function ExportMenu() {

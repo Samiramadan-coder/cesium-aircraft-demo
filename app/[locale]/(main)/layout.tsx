@@ -12,9 +12,9 @@ import { RealtimeProvider } from "@/components/realtime/realtime-provider";
 import { NotificationToaster } from "@/components/notifications/notification-toast";
 
 /**
- * Engineer names for the maintenance and tracker forms. A failure (e.g. a
- * role that can't list users) leaves the selects empty instead of breaking
- * every page.
+ * Engineer names for the maintenance and tracker forms. Every role may list
+ * staff (non-admins get only id, name and role, which is all this needs);
+ * a failure leaves the selects empty instead of breaking every page.
  */
 async function getEngineers(): Promise<string[]> {
   try {

@@ -370,7 +370,7 @@ export function AircraftInfoPanel({
           )}
           <TabsContent
             value="details"
-            className="min-h-0 overflow-y-auto pe-1 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] max-sm:max-h-[40dvh]"
+            className="min-h-0 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] pe-1 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] max-sm:max-h-[40dvh]"
           >
             <dl className="grid grid-cols-3 gap-x-4 gap-y-2 sm:grid-cols-2">
               <Field
@@ -532,7 +532,7 @@ export function AircraftInfoPanel({
           </TabsContent>
           <TabsContent
             value="events"
-            className="min-h-0 overflow-y-auto pe-1 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] max-sm:max-h-[40dvh]"
+            className="min-h-0 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] pe-1 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin] max-sm:max-h-[40dvh]"
           >
             <AircraftEventList
               events={events}

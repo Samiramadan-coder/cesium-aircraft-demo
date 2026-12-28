@@ -15,6 +15,41 @@ export type FlightEvent = {
   count: number;
 };
 
+export type LandingType = "touchAndGo" | "stopAndGo" | "fullStop";
+
+/** Landings of a flight by type (ET-34). */
+export type FlightLandings = {
+  /** All landings, including one whose type isn't decided yet. */
+  total: number;
+  touchAndGo: number;
+  stopAndGo: number;
+  /** The last landing of a flight included. */
+  fullStop: number;
+};
+
+/** One take-off to touchdown of a flight (ET-34). */
+export type FlightLeg = {
+  number: number;
+  /** Epoch ms */
+  takeoffTime: number;
+  /** Epoch ms; null while in the air. */
+  touchdownTime: number | null;
+  /** The data stopped in the air: the touchdown is the last fix received. */
+  touchdownEstimated?: boolean;
+  durationMin: number | null;
+  maxAltitudeFt: number | null;
+  /** Above the aerodrome elevation. */
+  maxHeightAglFt: number | null;
+  takeoffPosition: LatLon | null;
+  touchdownPosition: LatLon | null;
+  /** null until the next take-off or the end of the flight decides it. */
+  landingType: LandingType | null;
+  /** Seconds on the ground before the next leg; null for the last leg. */
+  groundTimeSec: number | null;
+  /** Lowest ground speed before the next leg; null for the last leg. */
+  minGroundSpeedKt: number | null;
+};
+
 export type Flight = {
   id: string;
   aircraftId: string;
@@ -33,7 +68,16 @@ export type Flight = {
   engineShutdownTime: number | null;
   takeoffTime: number | null;
   landingTime: number | null;
+  /** The data stopped in the air: the landing is the last fix received. */
+  landingEstimated?: boolean;
+  /** First take-off to last landing; = airTimeMin + groundTimeBetweenLegsMin. */
   flightTimeMin: number;
+  // ET-34 (flight legs); optional until every backend sends them
+  /** Sum of the leg durations. */
+  airTimeMin?: number;
+  groundTimeBetweenLegsMin?: number;
+  landings?: FlightLandings;
+  legs?: FlightLeg[];
   engineTimeMin: number;
   maxAltitudeFt: number;
   distanceNm: number;
@@ -44,21 +88,25 @@ export type Flight = {
   route: LatLon[];
 };
 
-/** Flight types the API accepts; navigation and test since ET-25. */
+/**
+ * Flight types the API uses, for the list filter and the correction form;
+ * navigation and test since ET-25.
+ */
 export const FLIGHT_TYPES = [
   "training",
   "navigation",
   "checkride",
   "rental",
-  "trialFlight",
+  "trial",
   "test",
   "groundRun",
 ] as const;
+export type FlightType = (typeof FLIGHT_TYPES)[number];
 
 /** Body of `PATCH /v1/tracking/flights/{flight}`; null pilotId unconfirms the pilot. */
 export type CorrectFlightPayload = {
   pilotId?: string | null;
-  flightType?: string;
+  flightType?: FlightType;
   bookingRef?: string | null;
 };
 
@@ -129,6 +177,15 @@ export type FlightAlert = {
   endedAt: number | null;
   durationSec: number | null;
   location: string | null;
+  /**
+   * Found in records uploaded late (after a coverage gap): kept for history
+   * and compliance, never sent by SMS/email or pushed live.
+   */
+  retroactive?: boolean;
+  /** Times the limit was crossed in this episode. */
+  occurrences?: number;
+  /** Worst value past the limit (NM outside, ft above); null for other types. */
+  maxExcess?: number | null;
 };
 
 export type FlightEvents = {

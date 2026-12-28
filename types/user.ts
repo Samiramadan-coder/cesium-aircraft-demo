@@ -3,7 +3,7 @@ export type UserRole = "super_admin" | "operations" | "engineer" | "viewer";
 
 /** The signed-in user, as shown in the header. */
 export type CurrentUser = {
-  id: number;
+  id: string;
   name: string;
   email: string;
   role: UserRole;
@@ -15,7 +15,31 @@ export type CurrentUser = {
     manageMaintenance: boolean;
     manageUsers: boolean;
   };
+  /** Saved UI settings; `/v1/auth/me` sends `[]` until something is saved. */
+  preferences?: UserPreferences | [];
 };
+
+/** Live-map settings kept in `preferences.map`. */
+export type MapPreferences = {
+  basemap: string;
+  mode: "2d" | "3d";
+  showZones: boolean;
+  showCircuit: boolean;
+  showTrails: boolean;
+  showLabels: boolean;
+};
+
+export type UserPreferences = {
+  muteToasts: boolean;
+  map: Partial<MapPreferences>;
+};
+
+/** Body of `PUT /v1/auth/me/preferences`; `map` is merged with what is saved. */
+export type PreferencesPayload = Partial<{
+  locale: CurrentUser["locale"];
+  muteToasts: boolean;
+  map: Partial<MapPreferences>;
+}>;
 
 /**
  * What a user may change, from the login response and `/v1/auth/me`.
@@ -28,7 +52,7 @@ export type CurrentUser = {
 export type Permission = keyof CurrentUser["permissions"];
 
 /** A row of `/v1/users`. */
-export type StaffMember = Omit<CurrentUser, "id"> & { id: string };
+export type StaffMember = Omit<CurrentUser, "preferences">;
 
 /** Body of `POST /v1/users`. */
 export type StaffPayload = Pick<

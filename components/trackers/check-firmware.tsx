@@ -11,17 +11,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Tracker } from "@/types/trackers";
+import type { FirmwareCheck, Tracker } from "@/types/trackers";
 import {
   CancelButton,
   Notice,
   Panel,
-  TrackerLabel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
-import { EMPTY } from "./shared";
+} from "@/components/common/feedback";
+import { TrackerLabel } from "./shared";
 import { useLoad } from "@/hooks/use-load";
+import { EMPTY } from "@/components/common/data-table";
 
 /** Checks the tracker's firmware as soon as it opens and shows the result. */
 export default function CheckFirmware({
@@ -63,16 +63,7 @@ export default function CheckFirmware({
           {state.status === "loading" && (
             <Notice tone="pending">{t("checking")}</Notice>
           )}
-          {state.status === "ready" &&
-            (state.data.updateAvailable ? (
-              <Notice tone="warning">
-                {t("updateAvailable", {
-                  version: state.data.latestVersion ?? EMPTY,
-                })}
-              </Notice>
-            ) : (
-              <Notice tone="success">{t("upToDate")}</Notice>
-            ))}
+          {state.status === "ready" && <CheckResult check={state.data} />}
           {state.status === "error" && (
             <Notice tone="danger">{state.message}</Notice>
           )}
@@ -80,7 +71,9 @@ export default function CheckFirmware({
 
         <DialogFooter className={dialogFooterClassName}>
           <CancelButton>{tCommon("close")}</CancelButton>
-          {state.status === "error" && (
+          {(state.status === "error" ||
+            (state.status === "ready" &&
+              state.data.command.status !== "responded")) && (
             <Button type="button" onClick={retry}>
               {tCommon("retry")}
             </Button>
@@ -89,6 +82,31 @@ export default function CheckFirmware({
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * What the check found. Only a device reply tells the installed version;
+ * it's compared with the catalogue's latest for the model.
+ */
+function CheckResult({ check }: { check: FirmwareCheck }) {
+  const t = useTranslations("Trackers.firmwareDialog");
+  const { command, currentVersion, latestVersion } = check;
+
+  if (command.status === "failed") {
+    return <Notice tone="danger">{t("failed")}</Notice>;
+  }
+  if (command.status === "pending") {
+    return <Notice tone="warning">{t("noReply")}</Notice>;
+  }
+  if (!latestVersion) return <Notice tone="warning">{t("noLatest")}</Notice>;
+  if (currentVersion !== latestVersion) {
+    return (
+      <Notice tone="warning">
+        {t("updateAvailable", { version: latestVersion })}
+      </Notice>
+    );
+  }
+  return <Notice tone="success">{t("upToDate")}</Notice>;
 }
 
 function Version({ label, value }: { label: string; value: string | null }) {

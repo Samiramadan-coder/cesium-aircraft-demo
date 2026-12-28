@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import ConfirmDialog from "@/components/trackers/confirm-dialog";
-import { richTags } from "@/components/trackers/feedback";
+import { richTags } from "@/components/common/feedback";
 import type { TrackedZone } from "@/types/tracking";
 import ZoneForm from "./zone-form";
 

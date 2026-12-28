@@ -23,13 +23,16 @@ const STYLE: Record<FlightPhase, { icon: LucideIcon; className: string }> = {
   landing: { icon: PlaneLanding, className: "bg-violet-600/90" },
 };
 
-/** The flight phase at the replay time, over the top middle of the map. */
+/**
+ * The flight phase at the replay time, over the top middle of the map; on a
+ * narrow map (phone, tablet), below the HUD so the two don't overlap.
+ */
 export default function FlightPhaseBadge({ phase }: { phase: FlightPhase }) {
   const t = useTranslations("Flights.details.player.phase");
   const { icon: Icon, className } = STYLE[phase];
   return (
     <div
-      className={`pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-sm transition-colors duration-500 ${className}`}
+      className={`pointer-events-none absolute top-[4.5rem] left-1/2 @4xl:top-3 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-sm transition-colors duration-500 ${className}`}
       role="status"
       aria-label={t("label", { phase: t(phase) })}
     >

@@ -10,7 +10,7 @@ import {
   type FieldPath,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "cn";
+import { cn, withCurrent } from "@/lib/utils";
 import { addZone, updateZone } from "@/lib/actions/zones";
 import { createZoneSchema, type ZoneValues } from "@/lib/validations/zone";
 import {
@@ -45,14 +45,9 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "@/components/trackers/feedback";
+} from "@/components/common/feedback";
 import type { TrackedZone } from "@/types/tracking";
 import BoundaryFields from "./boundary-fields";
-
-/** Select items for `values`, plus `current` when it isn't one of them. */
-function withCurrent(values: readonly string[], current: string) {
-  return current && !values.includes(current) ? [current, ...values] : values;
-}
 
 /**
  * Add-zone dialog, or — with `zone` — the edit dialog, filled from the row
@@ -147,7 +142,7 @@ export default function ZoneForm({
       {trigger && <DialogTrigger render={trigger} />}
 
       <DialogContent
-        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl`}
+        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] sm:max-w-2xl`}
       >
         <form
           noValidate

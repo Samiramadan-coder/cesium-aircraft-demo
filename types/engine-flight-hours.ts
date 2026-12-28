@@ -1,4 +1,7 @@
+import type { FlightLandings } from "@/types/flights";
 import type { TrackedAircraft } from "@/types/tracking";
+
+// ET-34 landing counts are optional until every backend sends them.
 
 // Fleet
 export type KPIS = {
@@ -8,9 +11,14 @@ export type KPIS = {
   totalEngineHours: number;
   totalFlightHours: number;
   totalFlights: number;
+  totalLandings?: number;
 };
 
-export type ServiceStatus = "onTrack" | "dueSoon" | "overdue";
+/**
+ * Next service: upcoming within 15 h or 30 days, dueSoon within 5 h or
+ * 14 days, overdue past it.
+ */
+export type ServiceStatus = "onTrack" | "upcoming" | "dueSoon" | "overdue";
 
 export type NextService = {
   daysRemaining: null | number;
@@ -29,6 +37,7 @@ export type NextService = {
 export type AirCraft = {
   aircraftId: string;
   flights: number;
+  landings?: FlightLandings;
   hoursRemaining: null | number;
   hoursSinceService: null | number;
   lastServiceHours: null | number;
@@ -58,7 +67,7 @@ export type UtilizationDay = {
   flightHours: number;
 };
 
-// TODO: "warnings" comes from the design; only the other two seen from the API so far.
+/** A flight's compliance, as the API reports it. */
 export type Compliance = "compliant" | "warnings" | "violation";
 
 export type FlightLogEntry = {
@@ -71,6 +80,7 @@ export type FlightLogEntry = {
   hobbsEnd: number;
   flightTimeMin: number;
   engineTimeMin: number;
+  landings?: FlightLandings;
   compliance: Compliance;
 };
 
@@ -81,6 +91,7 @@ export type AircraftHoursDetails = {
     periodFlightHours: number;
     periodEngineHours: number;
     flights: number;
+    landings?: FlightLandings;
     nextService: NextService | null;
     status: ServiceStatus;
   };
@@ -95,6 +106,7 @@ export type AircraftHoursDetails = {
 export type PilotHours = {
   pilotId: string;
   flights: number;
+  landings?: FlightLandings;
   flightHours: number;
   engineHours: number;
   lastFlightAt: number | null;

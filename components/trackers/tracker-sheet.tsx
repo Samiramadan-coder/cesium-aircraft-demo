@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { getTracker } from "@/lib/actions/trackers";
 import {
   Sheet,
@@ -15,12 +15,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Tracker, TrackerDetails } from "@/types/trackers";
 import type { TrackedAircraft } from "@/types/tracking";
-import { ErrorNotice, Panel } from "./feedback";
+import { ErrorNotice, Panel } from "@/components/common/feedback";
 import {
   PowerLevel,
   isExternallyPowered,
   DATE_TIME_FORMAT,
-  EMPTY,
   SignalStrength,
   TrackerStatusBadge,
   aircraftLabel,
@@ -29,6 +28,8 @@ import {
 } from "./shared";
 import TrackerHealthTab from "./tracker-health";
 import { useLoad } from "@/hooks/use-load";
+import { EMPTY } from "@/components/common/data-table";
+import { simLabel } from "./options";
 
 const TABS = ["overview", "liveStatus", "configuration", "health"] as const;
 
@@ -52,7 +53,7 @@ export default function TrackerSheet({
 
   return (
     <Sheet open={!!tracker} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto border-border bg-card text-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-xl *:data-[slot=sheet-close]:text-foreground-2">
+      <SheetContent className="w-full gap-0 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] border-border bg-card text-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-xl *:data-[slot=sheet-close]:text-foreground-2">
         {shown && (
           <>
             <SheetHeader className="items-start gap-1.5 p-4 pe-12">
@@ -194,7 +195,7 @@ function Overview({
           details.installedBy && t("installedBy", { name: details.installedBy })
         }
       />
-      <Row label={t("sim")} value={details.sim} />
+      <Row label={t("sim")} value={details.sim && simLabel(details.sim)} />
       <Row
         label={t("simNumber")}
         value={details.simNumber && maskNumber(details.simNumber)}

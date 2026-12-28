@@ -3,7 +3,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { Bell, CheckCheck, CircleAlert, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { useNotifications } from "@/components/notifications/notifications-provider";
 import type { AppNotification } from "@/types/notifications";
 
@@ -75,7 +75,7 @@ export function NotificationsMenu() {
                 {t("noNotifications")}
               </p>
             ) : (
-              <ul className="min-h-0 flex-1 overflow-y-auto p-1">
+              <ul className="min-h-0 flex-1 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] p-1">
                 {items.map((item) => (
                   <li key={item.id}>
                     <NotificationRow item={item} />

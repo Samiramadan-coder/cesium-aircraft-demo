@@ -20,7 +20,7 @@ import {
   controlClassName,
 } from "@/components/form/form-controls";
 import { Button } from "@/components/ui/button";
-import { ErrorNotice } from "@/components/trackers/feedback";
+import { ErrorNotice } from "@/components/common/feedback";
 import { Input } from "@/components/ui/input";
 import type { FlightZone } from "@/types/aircraft";
 import type { LatLon, TrackedZone } from "@/types/tracking";
@@ -146,7 +146,7 @@ export default function BoundaryEditor({
         <ErrorNotice message={t("boundaryEditor.otherFieldsInvalid")} />
       )}
 
-      <div className="max-h-[calc(100dvh-26rem)] min-h-40 overflow-y-auto">
+      <div className="max-h-[calc(100dvh-26rem)] min-h-40 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl]">
         <BoundaryFields
           control={control}
           register={register}

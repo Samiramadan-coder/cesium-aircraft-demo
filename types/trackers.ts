@@ -31,8 +31,12 @@ export type Tracker = {
   powerSource: string | null;
   /** Volts */
   powerVoltage: number | null;
-  /** "ignition" | "motion" */
+  /** "ignition" | "motion" | "voltage" | "voltageOrAirborne" */
   engineInput: string | null;
+  /** Volts: above it the alternator charges (engine on); ET-20 */
+  engineVoltageThreshold?: number | null;
+  /** Engine off after this long without evidence; ET-20 */
+  engineOffDelaySec?: number | null;
   engineOn: boolean | null;
   gpsSatellites: number | null;
   gpsAccuracyM: number | null;
@@ -102,16 +106,39 @@ export type TrackerPayload = {
   apn: string;
   powerSource: string;
   engineInput: string;
+  /** Voltage-based engine inputs only (ET-20). */
+  engineVoltageThreshold?: number;
+  engineOffDelaySec?: number;
   installedBy: string;
   registerInTraccar: boolean;
 };
 
-// POST /v1/tracking/trackers/{tracker}/firmware/check
-// TODO: response shape is guessed; not called yet against the real API.
+/**
+ * A command sent to the device through Traccar (test-ping, restart,
+ * firmware/check). The device answers later: poll
+ * `GET /v1/tracking/trackers/{tracker}/commands/{command}` while pending.
+ */
+export type TrackerCommand = {
+  id: string;
+  trackerId: string;
+  type: string;
+  status: "pending" | "responded" | "failed";
+  /** Epoch ms */
+  sentAt: number;
+  respondedAt: number | string | null;
+  /** Round trip, once responded */
+  rttMs: number | null;
+  /** The device's raw reply */
+  result: string | null;
+};
+
+/** The outcome of a firmware check: the command, then the tracker re-read. */
 export type FirmwareCheck = {
+  command: TrackerCommand;
+  /** Installed version, updated by the backend when the reply arrives. */
   currentVersion: string | null;
+  /** From the firmware catalogue; null when none is set for the model. */
   latestVersion: string | null;
-  updateAvailable: boolean;
 };
 
 // POST /v1/tracking/trackers/{tracker}/link

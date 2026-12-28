@@ -29,7 +29,7 @@ import {
   Panel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
 import { applyServerErrors, controlClassName } from "@/components/form/form-controls";
 
 const FIELDS = ["model", "latestVersion"] as const;
@@ -87,7 +87,7 @@ export default function FirmwareVersions({
       <DialogTrigger render={trigger} />
 
       <DialogContent
-        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg`}
+        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] sm:max-w-lg`}
       >
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold">

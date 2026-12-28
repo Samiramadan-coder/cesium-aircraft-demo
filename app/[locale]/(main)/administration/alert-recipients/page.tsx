@@ -1,5 +1,5 @@
-import DataPreview from "@/components/administration/alert-recepient/data-preview";
-import Header from "@/components/administration/alert-recepient/header";
+import DataPreview from "@/components/administration/alert-recipients/data-preview";
+import Header from "@/components/administration/alert-recipients/header";
 import { api } from "@/lib/api/client";
 import { navPageMetadata } from "@/lib/page-metadata";
 import type { NotificationRecipient } from "@/types/notification-recipients";

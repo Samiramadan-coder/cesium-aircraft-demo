@@ -1,4 +1,5 @@
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
+import { projectToBox } from "@/lib/geo/project-to-box";
 import type { AlertSeverity } from "@/types/alerts";
 import type { LatLon, TrackedZone } from "@/types/tracking";
 
@@ -33,32 +34,6 @@ function zoneOutline(zone: TrackedZone | undefined): LatLon[] {
   return [];
 }
 
-/** Projects lat/lon onto a SIZE×SIZE box framing all the points. */
-function project(points: LatLon[]) {
-  const meanLat = points.reduce((sum, p) => sum + p.lat, 0) / points.length;
-  // A degree of longitude shrinks towards the poles.
-  const lonScale = Math.cos((meanLat * Math.PI) / 180);
-
-  const xs = points.map((p) => p.lon * lonScale);
-  const ys = points.map((p) => p.lat);
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  const spanX = Math.max(...xs) - minX;
-  const spanY = Math.max(...ys) - minY;
-
-  const inner = SIZE - PADDING * 2;
-  const scale = inner / Math.max(spanX, spanY, MIN_SPAN_DEG);
-  // Centre both axes.
-  const offsetX = PADDING + (inner - spanX * scale) / 2;
-  const offsetY = PADDING + (inner - spanY * scale) / 2;
-
-  return xs.map((x, i) => ({
-    x: offsetX + (x - minX) * scale,
-    // SVG's y axis points down, latitude points up.
-    y: SIZE - (offsetY + (ys[i] - minY) * scale),
-  }));
-}
-
 /** The alert's zone with a dot where it triggered. */
 export default function LocationThumbnail({
   point,
@@ -71,7 +46,11 @@ export default function LocationThumbnail({
   severity: AlertSeverity;
   label: string;
 }) {
-  const projected = project([...zoneOutline(zone), point]);
+  const projected = projectToBox([...zoneOutline(zone), point], {
+    size: SIZE,
+    padding: PADDING,
+    minSpanDeg: MIN_SPAN_DEG,
+  });
   const shape = projected.slice(0, -1);
   const dot = projected[projected.length - 1];
 

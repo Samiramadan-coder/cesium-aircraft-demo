@@ -26,10 +26,11 @@ export default async function Page({
 }) {
   const filters = await loadFlightsSearchParams(searchParams);
 
+  const query = toFlightsQuery(filters);
   const [kpis, flights, summary, aircraft, pilots] = await Promise.all([
-    getFlightKpis(),
-    getFlights(toFlightsQuery(filters)),
-    getFlightsSummary(),
+    getFlightKpis(query),
+    getFlights(query),
+    getFlightsSummary(query),
     getAircraftProfiles(),
     getPilots(),
   ]);

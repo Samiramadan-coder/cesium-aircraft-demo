@@ -226,12 +226,33 @@ export type TrackingSettings = {
   engineDetectionMethod: string;
   dataRetentionMonths: number;
   alertRecipients: AlertChannel[];
+  // Landing detection (ET-34); optional until every backend sends them
+  /** Longest ground time of a touch-and-go, 5–300 s. */
+  touchAndGoMaxGroundSec?: number;
+  /** A touch-and-go never slows below this, 0–60 kt. */
+  touchAndGoMinSpeedKt?: number;
+  /** Below this the aircraft has stopped, 1–20 kt. */
+  stopSpeedKt?: number;
+  /** Longer on the ground is a full stop, 10–900 s. */
+  stopAndGoMaxSec?: number;
+  /** Further from the centreline has left the runway, 5–200 m. */
+  runwayHalfWidthM?: number;
 };
 
-/** Body of `PUT /v1/tracking/settings`: the fields editable here. */
+/**
+ * Body of `PUT /v1/tracking/settings` (partial update): the fields editable
+ * here. New landing limits apply to landings from then on.
+ */
 export type TrackingSettingsPayload = Pick<
   TrackingSettings,
-  "signalLossTimeoutSec" | "flightDetectionSpeedKt" | "alertRecipients"
+  | "signalLossTimeoutSec"
+  | "flightDetectionSpeedKt"
+  | "alertRecipients"
+  | "touchAndGoMaxGroundSec"
+  | "touchAndGoMinSpeedKt"
+  | "stopSpeedKt"
+  | "stopAndGoMaxSec"
+  | "runwayHalfWidthM"
 >;
 
 /** `GET /v1/aerodrome`: the club's home aerodrome. */

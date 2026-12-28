@@ -17,13 +17,23 @@ import type { toFlightsQuery } from "@/lib/search-params/flights";
 const flightPath = (id: string) =>
   `/v1/tracking/flights/${encodeURIComponent(id)}`;
 
-export const getFlightKpis = () => api.get<KPIS>("/v1/tracking/flights/kpis");
+type FlightsQuery = ReturnType<typeof toFlightsQuery>;
 
-export const getFlights = (query?: ReturnType<typeof toFlightsQuery>) =>
+// The KPI cards and summary charts take the list's filters (not its page),
+// so they describe the flights the list shows.
+const withoutPage = (query?: FlightsQuery) =>
+  query && { ...query, page: undefined };
+
+export const getFlightKpis = (query?: FlightsQuery) =>
+  api.get<KPIS>("/v1/tracking/flights/kpis", { query: withoutPage(query) });
+
+export const getFlights = (query?: FlightsQuery) =>
   api.get<Paginated<Flight>>("/v1/tracking/flights", { query });
 
-export const getFlightsSummary = () =>
-  api.get<FlightsSummary>("/v1/tracking/flights/summary");
+export const getFlightsSummary = (query?: FlightsQuery) =>
+  api.get<FlightsSummary>("/v1/tracking/flights/summary", {
+    query: withoutPage(query),
+  });
 
 /** The flight and its track. An unknown id renders the route's `not-found`. */
 export async function getFlightReplay(id: string) {
@@ -47,8 +57,6 @@ export async function getFlightReplay(id: string) {
 
 export const getFlightEvents = (id: string) =>
   api.get<FlightEvents>(`${flightPath(id)}/events`);
-
-export const getZones = () => api.get<TrackedZone[]>("/v1/tracking/zones");
 
 /** The highest ceiling among the active zones: the altitude chart's dashed line. */
 export function highestCeilingFt(zones: TrackedZone[]) {

@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { debounce, useQueryStates } from "nuqs";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { toIsoDay } from "@/lib/search-params/engine-hours";
 import {
   ALERT_SEVERITIES,
@@ -12,12 +12,9 @@ import {
   ALERT_TYPES,
   alertsSearchParams,
 } from "@/lib/search-params/alerts";
-import {
-  FilterSelect,
-  inputClassName,
-} from "@/components/engine-flight-hours/filters";
 import { Input } from "@/components/ui/input";
 import type { TrackedAircraft } from "@/types/tracking";
+import { FilterSelect, inputClassName } from "@/components/common/filter-select";
 
 const ALL = "all";
 const ACTIVE = "active";

@@ -8,17 +8,17 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import type { Flight } from "@/types/flights";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
 import CorrectFlightDialog from "./correct-flight-dialog";
 import {
   ComplianceBadge,
-  EMPTY,
   normalizeCompliance,
   useFlightType,
 } from "../../engine-flight-hours/shared";
+import { EMPTY } from "@/components/common/data-table";
 
 const cardClassName = "rounded-xl bg-card p-4 ring-1 ring-foreground/10";
 

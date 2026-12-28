@@ -1,14 +1,7 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn, indexById } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { TableCell, TableRow } from "@/components/ui/table";
-import {
-  EMPTY,
-  EmptyState,
-  HoursTable,
-  indexById,
-  rowClassName,
-} from "@/components/engine-flight-hours/shared";
 import {
   AircraftCell,
   TrackerStatusBadge,
@@ -16,6 +9,7 @@ import {
 import type { Tracker } from "@/types/trackers";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
 import AircraftMenu from "./aircraft-menu";
+import { EMPTY, EmptyState, DataTable, rowClassName } from "@/components/common/data-table";
 
 const COLUMNS = [
   { key: "aircraft" },
@@ -52,7 +46,7 @@ export default function DataPreview({
   ) => (locale === "ar" && item.nameAr) || item.name;
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({
         ...column,
         label: t(`columns.${column.key}`),
@@ -130,6 +124,6 @@ export default function DataPreview({
           </TableRow>
         );
       })}
-    </HoursTable>
+    </DataTable>
   );
 }

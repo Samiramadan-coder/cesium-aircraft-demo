@@ -1,15 +1,7 @@
 {
   "Metadata": {
-    "title": "Aircraft Tracking Demo",
-    "description": "Live 3D aircraft tracking with flight zones, built on Cesium and Next.js."
-  },
-  "HomePage": {
-    "nextLogoAlt": "Next.js logo",
-    "vercelLogoAlt": "Vercel logomark",
-    "title": "To get started, edit the <code>page.tsx</code> file.",
-    "intro": "Looking for a starting point or more instructions? Head over to <templates>Templates</templates> or the <learn>Learning</learn> center.",
-    "deploy": "Deploy Now",
-    "docs": "Documentation"
+    "title": "Emirates Falcons Aviation · Flight Tracking",
+    "description": "Live flight tracking, zones, alerts and engine hours for Emirates Falcons Aviation."
   },
   "AircraftDemo": {
     "loadingGlobe": "Loading 3D globe…",
@@ -267,33 +259,14 @@
       "back": "Back to live map"
     }
   },
-  "Pages": {
-    "comingSoon": "Coming soon",
-    "flights": {
-      "description": "Past flights with their routes, durations and replay will appear here."
-    },
-    "zones": {
-      "description": "The flight zones around the airport and their altitude limits will appear here."
-    },
-    "alerts": {
-      "description": "Zone violations, lost signals and other flight alerts will appear here."
-    },
-    "trackers": {
-      "description": "The tracking devices installed on each aircraft and their status will appear here."
-    },
-    "engineHours": {
-      "description": "Engine and flight hours per aircraft, for maintenance planning, will appear here."
-    },
-    "profile": {
-      "description": "Your account details and preferences will appear here."
-    },
-    "administration": {
-      "description": "Club staff, their roles and permissions will appear here."
-    }
-  },
   "Common": {
     "retry": "Try again",
-    "errorReference": "Reference: {digest}"
+    "errorReference": "Reference: {digest}",
+    "notFound": {
+      "title": "Page not found",
+      "description": "This page doesn't exist. Check the address, or go back to the live map.",
+      "home": "Go to Live Flights"
+    }
   },
   "EngineHours": {
     "title": "Engine & Flight Hours",
@@ -341,7 +314,8 @@
     "emptyFleet": "No aircraft to show yet.",
     "status": {
       "onTrack": "On track",
-      "dueSoon": "Upcoming",
+      "upcoming": "Upcoming",
+      "dueSoon": "Due soon",
       "overdue": "Overdue"
     },
     "card": {
@@ -390,7 +364,7 @@
         "groundRun": "Ground run",
         "checkride": "Checkride",
         "rental": "Rental",
-        "trialFlight": "Trial Flight",
+        "trial": "Trial Flight",
         "navigation": "Navigation",
         "test": "Test flight"
       },
@@ -499,6 +473,10 @@
       "apn": "APN",
       "powerSource": "Power source",
       "engineInput": "Engine detection",
+      "engineVoltageThreshold": "Engine-on voltage",
+      "engineOffDelaySec": "Engine-off delay",
+      "voltsUnit": "V",
+      "secondsUnit": "sec",
       "installedBy": "Installed by",
       "registerInTraccar": "Register in Traccar",
       "registerInTraccarHint": "Also create the device on the Traccar server so it starts reporting positions.",
@@ -514,7 +492,9 @@
         "apnRequired": "Enter the APN",
         "powerSourceRequired": "Choose a power source",
         "engineInputRequired": "Choose how the engine is detected",
-        "installedByRequired": "Choose who installed it"
+        "installedByRequired": "Choose who installed it",
+        "voltageInvalid": "Enter a voltage above 0",
+        "delayInvalid": "Enter whole seconds, 0 or more"
       },
       "editTitle": "Edit device",
       "editDescription": "Update this tracker's details.",
@@ -599,16 +579,21 @@
     },
     "pingDialog": {
       "title": "Test ping",
-      "sending": "Sending a test ping to the device…",
-      "sent": "Ping sent. The device should report back shortly."
+      "sending": "Sending a test ping and waiting for the device…",
+      "responded": "The device responded in {rtt} ms.",
+      "noReply": "No reply yet. The device may be offline or out of coverage.",
+      "failed": "The ping couldn't be sent to the device."
     },
     "firmwareDialog": {
       "title": "Firmware check",
       "current": "Installed version",
       "latest": "Latest version",
-      "checking": "Checking for updates…",
+      "checking": "Asking the device for its firmware version…",
       "upToDate": "Firmware is up to date.",
-      "updateAvailable": "Update available: {version}"
+      "updateAvailable": "Update available: {version}",
+      "noReply": "No reply yet. The device may be offline or out of coverage.",
+      "failed": "The check couldn't be sent to the device.",
+      "noLatest": "No latest version is set for this model."
     },
     "linkDialog": {
       "title": "Link to aircraft",
@@ -660,7 +645,9 @@
       },
       "engineInputs": {
         "motion": "Motion sensor",
-        "ignition": "Ignition wire"
+        "ignition": "Ignition wire",
+        "voltage": "Power voltage",
+        "voltageOrAirborne": "Voltage, speed or altitude"
       }
     },
     "filters": {
@@ -680,7 +667,7 @@
   },
   "Flights": {
     "title": "Flight History",
-    "subtitle": "Browse completed flights for the last 30 days, including routes, durations and zone events.",
+    "subtitle": "Browse completed flights, including routes, durations and zone events.",
     "export": {
       "button": "Export",
       "csv": "Export CSV",
@@ -763,7 +750,12 @@
           "agl": "Above ground",
           "speed": "Ground speed",
           "heading": "Heading",
-          "verticalSpeed": "Climb rate"
+          "verticalSpeed": "Climb rate",
+          "units": {
+            "ft": "ft",
+            "kt": "kt",
+            "fpm": "fpm"
+          }
         },
         "phase": {
           "label": "Flight phase: {phase}",
@@ -904,7 +896,7 @@
         "emailRequired": "Enter the email",
         "emailInvalid": "Enter a valid email",
         "passwordRequired": "Enter a password",
-        "passwordTooShort": "Password must be at least 8 characters"
+        "passwordTooShort": "Password must be at least 10 characters"
       }
     }
   },
@@ -1269,9 +1261,17 @@
       "alertRecipients": "Alert recipients",
       "secondsUnit": "sec",
       "knotsUnit": "kt",
+      "metersUnit": "m",
       "engineDetectionMethod": "Engine detection",
       "dataRetentionMonths": "Data retention",
       "monthsValue": "{count, plural, one {# month} other {# months}}",
+      "landingTitle": "Landing detection",
+      "landingDescription": "How a touch-and-go, a stop-and-go and a full stop are told apart. New values apply to landings from now on.",
+      "touchAndGoMaxGroundSec": "Touch-and-go: longest ground time",
+      "touchAndGoMinSpeedKt": "Touch-and-go: lowest speed",
+      "stopSpeedKt": "Stopped below",
+      "stopAndGoMaxSec": "Full stop after",
+      "runwayHalfWidthM": "Runway half-width",
       "engineMethods": {
         "ignition": "Ignition input"
       },
@@ -1282,7 +1282,8 @@
         "numberRequired": "Enter a number.",
         "wholeNumber": "Use a whole number.",
         "positive": "Must be greater than 0.",
-        "recipientsRequired": "Pick at least one recipient."
+        "recipientsRequired": "Pick at least one recipient.",
+        "outOfRange": "Between {min} and {max}."
       }
     },
     "aerodrome": {

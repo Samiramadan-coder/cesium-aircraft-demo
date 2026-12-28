@@ -63,7 +63,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
           </Button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-5">
+        <nav className="flex-1 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] px-3 py-5">
           {NAV_SECTIONS.map((section) => (
             <div key={section.key} className="flex flex-col gap-1">
               <p className="mb-2 px-3 font-big-shoulders text-xs tracking-[0.2em] text-muted uppercase rtl:tracking-normal">
