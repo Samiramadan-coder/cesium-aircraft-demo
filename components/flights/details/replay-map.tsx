@@ -5,7 +5,6 @@ import type * as CesiumModule from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import {
   type Cesium,
-  FEET_TO_METERS,
   createViewer,
   loadCesium,
 } from "@/lib/aircraft/cesium";
@@ -29,7 +28,19 @@ import {
   prepareReplayTrack,
   sampleIndexAt,
 } from "@/lib/aircraft/replay-track";
-import { zoneLabelPoint, zoneOutlineContains } from "@/lib/aircraft/zones";
+import {
+  type ZoneCameraView,
+  zoneCameraView,
+  zoneLabelPoint,
+} from "@/lib/aircraft/zones";
+import {
+  addDropLine,
+  cameraLocation,
+  keepTargetAboveGround,
+  propellerRotation,
+  whenSceneLoaded,
+  zoneHierarchy,
+} from "@/lib/aircraft/scene-parts";
 import { attachSceneLighting } from "@/lib/aircraft/lighting";
 import { addModelLights, loadModelPoints, type ModelPoints } from "@/lib/aircraft/model-lights";
 import { cachedTextImage, type TextImage } from "@/lib/aircraft/text-image";
@@ -55,8 +66,6 @@ const CHASE_MAX_RANGE_M = 5000;
 /** Share of the remaining heading change applied per frame (0–1). */
 const CHASE_SMOOTHING = 0.06;
 
-/** Propeller turn rate while the engine runs, radians per second. */
-const PROPELLER_RAD_PER_S = 14;
 /** Across a gap longer than this distance the aircraft faces its way. */
 const GAP_TURN_MIN_DISTANCE_M = 20;
 /** Time to turn to / from the direction across a gap, seconds. */
@@ -73,19 +82,12 @@ function bearingDeg(lat1: number, lon1: number, lat2: number, lon2: number) {
   return ((Math.atan2(y, x) / toRad) + 360) % 360;
 }
 
-/** Zone fill opacity: normally, with the camera next to it, inside it. */
-const ZONE_FILL_ALPHA = { normal: 0.18, near: 0.08, inside: 0.03 };
-/** "Next to" a zone, meters from its edge, floor or ceiling. */
-const ZONE_NEAR_M = 300;
-/** The follow camera holds the aircraft above this far below the ground. */
-const CHASE_MAX_BELOW_GROUND_M = 20;
-/** Frames in a row with the 3D world loaded before the view is shown. */
-const LOADED_FRAMES = 10;
-/** The view is shown after this long even if the 3D world is still loading. */
-const LOAD_TIMEOUT_MS = 12_000;
-
-/** The line down to the ground is drawn above this height. */
-const DROP_LINE_MIN_AGL_FT = 15;
+/** Zone fill opacity by where the camera is: away, next to it, inside it. */
+const ZONE_FILL_ALPHA: Record<ZoneCameraView, number> = {
+  away: 0.18,
+  near: 0.08,
+  inside: 0.03,
+};
 
 const COLORS = {
   /** Flown part: in the air, and rolling / taxiing on the ground. */
@@ -274,12 +276,12 @@ function createReplayScene(
     floorM: number;
     ceilingM: number;
     fill: CesiumModule.Color;
-    fills: { normal: CesiumModule.Color; near: CesiumModule.Color; inside: CesiumModule.Color };
+    fills: Record<ZoneCameraView, CesiumModule.Color>;
   }> = [];
   for (const zone of zones) {
     const color = Cesium.Color.fromCssColorString(zone.color ?? "#34d399");
     const fills = {
-      normal: color.withAlpha(ZONE_FILL_ALPHA.normal),
+      away: color.withAlpha(ZONE_FILL_ALPHA.away),
       near: color.withAlpha(ZONE_FILL_ALPHA.near),
       inside: color.withAlpha(ZONE_FILL_ALPHA.inside),
     };
@@ -287,21 +289,11 @@ function createReplayScene(
       zone,
       floorM: ground.zoneHeight(zone.minAltitude),
       ceilingM: ground.zoneHeight(zone.maxAltitude),
-      fill: fills.normal,
+      fill: fills.away,
       fills,
     };
     zoneViews.push(view);
-    const hierarchy = new Cesium.PolygonHierarchy(
-      Cesium.Cartesian3.fromDegreesArray(
-        zone.coordinates.flatMap((c) => [c.lng, c.lat]),
-      ),
-      zone.holes?.map(
-        (hole) =>
-          new Cesium.PolygonHierarchy(
-            Cesium.Cartesian3.fromDegreesArray(hole.flatMap((c) => [c.lng, c.lat])),
-          ),
-      ),
-    );
+    const hierarchy = zoneHierarchy(Cesium, zone);
     const labelAt = zoneLabelPoint(zone.coordinates);
     viewer.entities.add({
       position: Cesium.Cartesian3.fromDegrees(
@@ -332,30 +324,13 @@ function createReplayScene(
 
   const cameraCartographic = new Cesium.Cartographic();
   const removeZoneFadeListener = scene.preRender.addEventListener(() => {
-    const at = Cesium.Cartographic.fromCartesian(
-      camera.positionWC,
-      undefined,
-      cameraCartographic,
-    );
+    const at = cameraLocation(Cesium, camera, cameraCartographic);
     if (!at) return;
-    const point = {
-      lat: Cesium.Math.toDegrees(at.latitude),
-      lng: Cesium.Math.toDegrees(at.longitude),
-    };
     for (const view of zoneViews) {
-      const inBand =
-        at.height >= view.floorM - ZONE_NEAR_M && at.height <= view.ceilingM + ZONE_NEAR_M;
-      if (!inBand) {
-        view.fill = view.fills.normal;
-        continue;
-      }
-      const { inside, distanceToEdge } = zoneOutlineContains(point, view.zone);
       view.fill =
-        inside && at.height >= view.floorM && at.height <= view.ceilingM
-          ? view.fills.inside
-          : inside || distanceToEdge <= ZONE_NEAR_M
-            ? view.fills.near
-            : view.fills.normal;
+        view.fills[
+          zoneCameraView(at.point, at.heightM, view.zone, view.floorM, view.ceilingM)
+        ];
     }
   });
 
@@ -623,18 +598,16 @@ function createReplayScene(
       // measured under each point (groundHeights).
       nodeTransformations: new Cesium.PropertyBag({
         [PROPELLER_NODE]: new Cesium.NodeTransformationProperty({
-          rotation: new Cesium.CallbackProperty((time) => {
-            if ((engine.getValue(sampleTime(time!)) ?? 0) < 0.5) {
-              return Cesium.Quaternion.IDENTITY;
-            }
-            const angle =
-              (time!.secondsOfDay * PROPELLER_RAD_PER_S) % Cesium.Math.TWO_PI;
-            return Cesium.Quaternion.fromAxisAngle(
-              Cesium.Cartesian3.UNIT_X,
-              angle,
-              propellerScratch,
-            );
-          }, false),
+          rotation: new Cesium.CallbackProperty(
+            (time) =>
+              propellerRotation(
+                Cesium,
+                time!,
+                (engine.getValue(sampleTime(time!)) ?? 0) >= 0.5,
+                propellerScratch,
+              ),
+            false,
+          ),
         }),
       }),
     },
@@ -711,34 +684,12 @@ function createReplayScene(
   );
 
   // A line from the aircraft down to the ground while in the air.
-  const dropTop = new Cesium.Cartesian3();
-  const dropCartographic = new Cesium.Cartographic();
-  viewer.entities.add({
-    polyline: {
-      positions: new Cesium.CallbackProperty((time) => {
-        const top = position.getValue(sampleTime(time!), dropTop);
-        const at = top && Cesium.Cartographic.fromCartesian(top, undefined, dropCartographic);
-        if (!top || !at) return [];
-        const s = samples[sampleIndexAt(samples, Cesium.JulianDate.toDate(sampleTime(time!)).getTime())];
-        const groundM =
-          ground.aerodromeGroundM ?? at.height - s.heightAglFt * FEET_TO_METERS;
-        return [
-          Cesium.Cartesian3.clone(top),
-          Cesium.Cartesian3.fromRadians(at.longitude, at.latitude, groundM),
-        ];
-      }, false),
-      show: new Cesium.CallbackProperty((time) => {
-        if (onGroundAt(time!)) return false;
-        const s = samples[sampleIndexAt(samples, Cesium.JulianDate.toDate(sampleTime(time!)).getTime())];
-        return s.heightAglFt > DROP_LINE_MIN_AGL_FT;
-      }, false),
-      width: 1.5,
-      arcType: Cesium.ArcType.NONE,
-      material: new Cesium.PolylineDashMaterialProperty({
-        color: Cesium.Color.WHITE.withAlpha(0.55),
-        dashLength: 8,
-      }),
-    },
+  const sampleAt = (time: CesiumModule.JulianDate) =>
+    samples[sampleIndexAt(samples, Cesium.JulianDate.toDate(sampleTime(time)).getTime())];
+  addDropLine(Cesium, viewer, ground, {
+    top: (time, result) => position.getValue(sampleTime(time), result),
+    aglFt: (time) => sampleAt(time).heightAglFt,
+    airborne: (time) => !onGroundAt(time),
   });
 
   // Takeoff and touchdown where they really happened, on the surface.
@@ -760,24 +711,8 @@ function createReplayScene(
   marker(input.takeoffTime, COLORS.takeoff);
   marker(input.landingTime, COLORS.landing);
 
-  // The view is shown once the 3D world around it has loaded (the tiles
-  // stay loaded for a few frames in a row), or after a timeout.
-  let loadedFrames = 0;
-  let loadedReported = false;
-  const loadStartedAt = performance.now();
-  const removeLoadedListener = scene.postRender.addEventListener(() => {
-    if (loadedReported) return;
-    let tilesLoaded = scene.globe.show ? scene.globe.tilesLoaded : false;
-    for (let i = 0; i < scene.primitives.length; i++) {
-      const primitive = scene.primitives.get(i);
-      if (primitive instanceof Cesium.Cesium3DTileset) tilesLoaded = primitive.tilesLoaded;
-    }
-    loadedFrames = tilesLoaded ? loadedFrames + 1 : 0;
-    if (loadedFrames >= LOADED_FRAMES || performance.now() - loadStartedAt > LOAD_TIMEOUT_MS) {
-      loadedReported = true;
-      onLoaded();
-    }
-  });
+  // The view is shown once the 3D world around it has loaded.
+  const removeLoadedListener = whenSceneLoaded(Cesium, scene, onLoaded);
 
   clock.startTime = start.clone();
   clock.stopTime = stop.clone();
@@ -846,11 +781,10 @@ function createReplayScene(
     if (!target) return;
     // Never follow the aircraft under the ground (a bad position would take
     // the camera inside the Earth): hold it at least on the aerodrome ground.
-    const at = Cesium.Cartographic.fromCartesian(target, undefined, chaseCartographic);
-    if (!at) return;
-    const groundM = ground.aerodromeGroundM;
-    if (groundM !== undefined && at.height < groundM - CHASE_MAX_BELOW_GROUND_M) {
-      Cesium.Cartesian3.fromRadians(at.longitude, at.latitude, groundM, undefined, target);
+    if (
+      !keepTargetAboveGround(Cesium, target, ground.aerodromeGroundM, chaseCartographic)
+    ) {
+      return;
     }
 
     if (chase.locked) {

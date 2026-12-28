@@ -145,3 +145,31 @@ export function zoneLabelPoint(coordinates: FlightZone["coordinates"]) {
     coordinates[0] ?? { lat: 0, lng: 0 },
   );
 }
+
+/** How close (horizontally or vertically) the camera counts as next to a zone, meters. */
+export const ZONE_NEAR_M = 300;
+
+export type ZoneCameraView = "inside" | "near" | "away";
+
+/**
+ * Where the camera is relative to a zone's volume, so a zone seen from
+ * inside or right next to it can fade instead of tinting the whole view.
+ * `floorM`/`ceilingM` are the zone's Cesium heights.
+ */
+export function zoneCameraView(
+  point: { lat: number; lng: number },
+  heightM: number,
+  zone: FlightZone,
+  floorM: number,
+  ceilingM: number,
+): ZoneCameraView {
+  if (heightM < floorM - ZONE_NEAR_M || heightM > ceilingM + ZONE_NEAR_M) {
+    return "away";
+  }
+  const { inside, distanceToEdge } = zoneOutlineContains(point, zone);
+  return inside && heightM >= floorM && heightM <= ceilingM
+    ? "inside"
+    : inside || distanceToEdge <= ZONE_NEAR_M
+      ? "near"
+      : "away";
+}
