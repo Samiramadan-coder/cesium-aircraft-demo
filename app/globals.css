@@ -154,5 +154,10 @@
   html {
     @apply font-hanken-grotesk;
     @apply bg-background;
+    /* Base UI locks scrolling while a menu or dialog is open by adding
+       scrollbar-gutter: stable here. The document itself never scrolls
+       (the app shell scrolls <main>), so that gutter is an empty 15px
+       strip that pushes the whole page sideways. */
+    scrollbar-gutter: auto !important;
   }
 }
