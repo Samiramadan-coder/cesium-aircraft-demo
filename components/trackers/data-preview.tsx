@@ -141,7 +141,7 @@ export default function DataPreview({
                   {tracker.simNumber && (
                     <p
                       dir="ltr"
-                      className="text-start text-xs tabular-nums text-foreground-2"
+                      className="text-xs tabular-nums text-foreground-2"
                     >
                       {tracker.simNumber}
                     </p>

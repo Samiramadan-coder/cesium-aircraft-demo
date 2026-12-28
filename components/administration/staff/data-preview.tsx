@@ -81,7 +81,7 @@ export default function DataPreview({ staff }: { staff: StaffMember[] }) {
                       </p>
                       <p
                         dir="ltr"
-                        className="text-start text-xs text-foreground-2"
+                        className="text-xs text-foreground-2"
                       >
                         {member.email}
                       </p>

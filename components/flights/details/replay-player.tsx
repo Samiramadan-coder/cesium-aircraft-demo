@@ -228,8 +228,9 @@ export default function ReplayPlayer({
           </Button>
 
           {/* The visible track sits under a transparent native range input,
-              which handles dragging, clicking and the keyboard. */}
-          <div className="relative h-5 flex-1">
+              which handles dragging, clicking and the keyboard. Time runs
+              left to right in both languages, like the charts below. */}
+          <div className="relative h-5 flex-1" dir="ltr">
             <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-card-2" />
             <div
               className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
