@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { debounce, useQueryStates } from "nuqs";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { toIsoDay } from "@/lib/search-params/engine-hours";
 import {
   AIRCRAFT_TYPES,
@@ -12,14 +12,11 @@ import {
   FLIGHT_RANGES,
   flightsSearchParams,
 } from "@/lib/search-params/flights";
-import {
-  FilterSelect,
-  inputClassName,
-} from "@/components/engine-flight-hours/filters";
 import { useFlightType } from "@/components/engine-flight-hours/shared";
 import { Input } from "@/components/ui/input";
 import { FLIGHT_TYPES } from "@/types/flights";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
+import { FilterSelect, inputClassName } from "@/components/common/filter-select";
 
 const ALL = "all";
 

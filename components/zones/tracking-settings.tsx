@@ -5,7 +5,7 @@ import { Bell, LoaderCircle, Mail, MessageSquare, Settings2 } from "lucide-react
 import { useTranslations } from "next-intl";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { updateTrackingSettings } from "@/lib/actions/zones";
 import {
   LANDING_LIMITS,
@@ -22,7 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/components/auth/permissions-provider";
 import { Input } from "@/components/ui/input";
-import { ErrorNotice, Notice } from "@/components/trackers/feedback";
+import { ErrorNotice, Notice } from "@/components/common/feedback";
 import { ALERT_CHANNELS, type AlertChannel } from "@/types/alerts";
 import type { TrackingSettings as Settings } from "@/types/tracking";
 

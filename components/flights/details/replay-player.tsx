@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Pause, Play, PlaneLanding, PlaneTakeoff, RotateCcw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { AirfieldLayout, FlightZone } from "@/types/aircraft";
 import type { FlightAlert, ReplayGap, ReplayPoint } from "@/types/flights";

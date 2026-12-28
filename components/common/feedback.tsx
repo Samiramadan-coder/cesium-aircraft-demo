@@ -2,12 +2,11 @@
 
 import { CircleAlert, CircleCheck, CircleX, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
-import type { Tracker } from "@/types/trackers";
 
-/** A bordered row/box on the dark card. */
+/** A bordered row/box on the dark card or inside a details sheet. */
 export function Panel({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -129,22 +128,6 @@ export function CancelButton({
   );
 }
 
-/** "Teltonika FMC650 · 351899551894000" — names the device in dialog headers. */
-export function TrackerLabel({
-  tracker,
-}: {
-  tracker: Pick<Tracker, "model" | "imei">;
-}) {
-  return (
-    <>
-      {tracker.model} ·{" "}
-      <span dir="ltr" className="font-mono tabular-nums">
-        {tracker.imei}
-      </span>
-    </>
-  );
-}
-
 /** `<strong>` and `<mono>` tags for `t.rich` messages. */
 export const richTags = {
   strong: (chunks: React.ReactNode) => (
@@ -157,7 +140,7 @@ export const richTags = {
   ),
 };
 
-/** Dialog surface classes shared by every trackers dialog. */
+/** Dialog surface classes shared by the app's dialogs. */
 export const dialogContentClassName =
   "border-border bg-card text-foreground *:data-[slot=dialog-close]:text-foreground-2";
 export const dialogFooterClassName = "border-border bg-card-2/40";

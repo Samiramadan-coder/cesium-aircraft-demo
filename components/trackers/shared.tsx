@@ -7,18 +7,16 @@ import {
   PlugZap,
 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { photoImageUrl } from "@/lib/aircraft/model-url";
 import { isExternallyPowered, type PowerInfo } from "@/lib/trackers/power";
-import type { TrackerStatus } from "@/types/trackers";
+import type { Tracker, TrackerStatus } from "@/types/trackers";
 
 export { isExternallyPowered };
 import type { TrackedAircraft } from "@/types/tracking";
-
-/** Shown for a missing value. */
-export const EMPTY = "—";
+import { EMPTY } from "@/components/common/data-table";
 
 /** "Nov 13, 12:29 PM" — dates in the sheet and dialogs. */
 export const DATE_TIME_FORMAT = {
@@ -207,4 +205,20 @@ export function toDate(value: number | string | null) {
       ? new Date(value < 1e12 ? value * 1000 : value)
       : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** "Teltonika FMC650 · 351899551894000" — names the device in dialog headers. */
+export function TrackerLabel({
+  tracker,
+}: {
+  tracker: Pick<Tracker, "model" | "imei">;
+}) {
+  return (
+    <>
+      {tracker.model} ·{" "}
+      <span dir="ltr" className="font-mono tabular-nums">
+        {tracker.imei}
+      </span>
+    </>
+  );
 }

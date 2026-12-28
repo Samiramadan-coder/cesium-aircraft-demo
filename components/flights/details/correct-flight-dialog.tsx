@@ -32,7 +32,7 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "@/components/trackers/feedback";
+} from "@/components/common/feedback";
 import { FLIGHT_TYPES, type Flight } from "@/types/flights";
 import type { TrackedPilot } from "@/types/tracking";
 import { useFlightType } from "../../engine-flight-hours/shared";

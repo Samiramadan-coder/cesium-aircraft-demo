@@ -9,7 +9,7 @@ import {
   type FieldErrors,
   type UseFormRegister,
 } from "react-hook-form";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { AIRPORT } from "@/lib/zones/form-values";
 import type { ZoneValues } from "@/lib/validations/zone";
 import { LabeledField, fieldA11yProps } from "@/components/form/labeled-field";

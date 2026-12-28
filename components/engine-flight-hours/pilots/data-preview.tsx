@@ -3,14 +3,14 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { PilotHours } from "@/types/engine-flight-hours";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
+import { useHours } from "../shared";
 import {
   EMPTY,
   EmptyState,
-  HoursTable,
-  indexById,
+  DataTable,
   rowClassName,
-  useHours,
-} from "../shared";
+} from "@/components/common/data-table";
+import { indexById } from "@/lib/utils";
 
 const COLUMNS = [
   { key: "pilot" },
@@ -57,7 +57,7 @@ export default function DataPreview({
     });
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({ ...column, label: t(column.key) }))}
     >
       {rows.map((row) => (
@@ -89,6 +89,6 @@ export default function DataPreview({
           </TableCell>
         </TableRow>
       ))}
-    </HoursTable>
+    </DataTable>
   );
 }

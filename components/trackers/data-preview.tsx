@@ -10,7 +10,6 @@ import {
 import {
   AircraftCell,
   PowerLevel,
-  EMPTY,
   SignalStrength,
   TrackerStatusBadge,
   compareVersions,
@@ -18,10 +17,11 @@ import {
 } from "./shared";
 import TrackerMenu from "./tracker-menu";
 
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import type { FirmwareVersion, Tracker } from "@/types/trackers";
 import type { TrackedAircraft } from "@/types/tracking";
 import { useFormatter, useNow, useTranslations } from "next-intl";
+import { EMPTY } from "@/components/common/data-table";
 
 const JUST_NOW_MS = 60_000;
 

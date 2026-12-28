@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -20,7 +20,7 @@ import type {
   TrackedPilot,
   TrackedZone,
 } from "@/types/tracking";
-import { Panel } from "../engine-flight-hours/shared";
+import { Panel } from "@/components/common/feedback";
 import LocationThumbnail from "./location-thumbnail";
 import {
   SeverityBadge,

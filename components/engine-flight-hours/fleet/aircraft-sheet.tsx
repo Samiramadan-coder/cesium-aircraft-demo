@@ -37,10 +37,10 @@ import type {
   NextService,
 } from "@/types/engine-flight-hours";
 import type { TrackedPilot } from "@/types/tracking";
+import { Panel } from "@/components/common/feedback";
 import {
   AircraftAvatar,
   ComplianceBadge,
-  Panel,
   ServiceProgress,
   StatusBadge,
   useFlightType,

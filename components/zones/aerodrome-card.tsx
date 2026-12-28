@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/components/auth/permissions-provider";
 import { Input } from "@/components/ui/input";
-import { ErrorNotice, Notice } from "@/components/trackers/feedback";
+import { ErrorNotice, Notice } from "@/components/common/feedback";
 import type { Aerodrome, LatLon } from "@/types/tracking";
 
 const MAX_NAME_LENGTH = 100;

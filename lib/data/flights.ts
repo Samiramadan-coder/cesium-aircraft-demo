@@ -1,6 +1,5 @@
 import "server-only";
 
-import { cache } from "react";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { ApiError, NetworkError } from "@/lib/api/errors";
@@ -58,11 +57,6 @@ export async function getFlightReplay(id: string) {
 
 export const getFlightEvents = (id: string) =>
   api.get<FlightEvents>(`${flightPath(id)}/events`);
-
-/** Every zone. Cached per request: metadata and page share one call. */
-export const getZones = cache(() =>
-  api.get<TrackedZone[]>("/v1/tracking/zones"),
-);
 
 /** The highest ceiling among the active zones: the altitude chart's dashed line. */
 export function highestCeilingFt(zones: TrackedZone[]) {

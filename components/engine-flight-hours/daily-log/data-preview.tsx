@@ -5,12 +5,10 @@ import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
 import {
   AircraftName,
   ComplianceBadge,
-  EmptyState,
-  HoursTable,
-  indexById,
-  rowClassName,
   useFlightType,
 } from "../shared";
+import { EmptyState, DataTable, rowClassName } from "@/components/common/data-table";
+import { indexById } from "@/lib/utils";
 
 const COLUMNS = [
   { key: "date" },
@@ -52,7 +50,7 @@ export default function DataPreview({
   const rows = [...logs].sort((a, b) => b.takeoffTime - a.takeoffTime);
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({
         ...column,
         label: t(`columns.${column.key}`),
@@ -94,6 +92,6 @@ export default function DataPreview({
           </TableCell>
         </TableRow>
       ))}
-    </HoursTable>
+    </DataTable>
   );
 }

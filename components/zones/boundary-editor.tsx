@@ -20,7 +20,7 @@ import {
   controlClassName,
 } from "@/components/form/form-controls";
 import { Button } from "@/components/ui/button";
-import { ErrorNotice } from "@/components/trackers/feedback";
+import { ErrorNotice } from "@/components/common/feedback";
 import { Input } from "@/components/ui/input";
 import type { FlightZone } from "@/types/aircraft";
 import type { LatLon, TrackedZone } from "@/types/tracking";

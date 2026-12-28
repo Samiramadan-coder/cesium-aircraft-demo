@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Box, ImageUp, Plane, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { FieldError } from "react-hook-form";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { PHOTO_ACCEPT } from "@/lib/validations/aircraft";
 import { isModelFile, isModelUrl } from "@/lib/aircraft/model-url";
 import { LabeledField, fieldA11yProps } from "@/components/form/labeled-field";

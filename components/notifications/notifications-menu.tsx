@@ -3,7 +3,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { Bell, CheckCheck, CircleAlert, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { useNotifications } from "@/components/notifications/notifications-provider";
 import type { AppNotification } from "@/types/notifications";
 

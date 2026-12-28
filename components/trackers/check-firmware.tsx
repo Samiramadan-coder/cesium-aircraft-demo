@@ -16,12 +16,12 @@ import {
   CancelButton,
   Notice,
   Panel,
-  TrackerLabel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
-import { EMPTY } from "./shared";
+} from "@/components/common/feedback";
+import { TrackerLabel } from "./shared";
 import { useLoad } from "@/hooks/use-load";
+import { EMPTY } from "@/components/common/data-table";
 
 /** Checks the tracker's firmware as soon as it opens and shows the result. */
 export default function CheckFirmware({

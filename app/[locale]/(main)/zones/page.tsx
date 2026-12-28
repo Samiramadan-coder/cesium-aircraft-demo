@@ -1,14 +1,9 @@
 import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { SearchParams } from "nuqs/server";
-import { api } from "@/lib/api/client";
+import { getAerodrome, getTrackingSettings, getZones } from "@/lib/data/zones";
 import { navPageMetadata } from "@/lib/page-metadata";
 import { loadZonesSearchParams } from "@/lib/search-params/zones";
-import type {
-  Aerodrome,
-  TrackedZone,
-  TrackingSettings as Settings,
-} from "@/types/tracking";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/auth/permissions-provider";
 import AerodromeCard from "@/components/zones/aerodrome-card";
@@ -25,13 +20,12 @@ export default async function Page({
   searchParams: Promise<SearchParams>;
 }) {
   const { search, active } = await loadZonesSearchParams(searchParams);
-  const query = { search: search || undefined, active };
-  const filtered = Object.values(query).some((value) => value != null);
+  const filtered = Boolean(search) || active != null;
 
   const [zones, settings, aerodrome, t] = await Promise.all([
-    api.get<TrackedZone[]>("/v1/tracking/zones", { query }),
-    api.get<Settings>("/v1/tracking/settings"),
-    api.get<Aerodrome>("/v1/aerodrome"),
+    getZones(search, active),
+    getTrackingSettings(),
+    getAerodrome(),
     getTranslations("Zones"),
   ]);
 

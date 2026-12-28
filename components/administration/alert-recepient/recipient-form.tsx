@@ -33,7 +33,7 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "@/components/trackers/feedback";
+} from "@/components/common/feedback";
 
 const FIELDS = [
   "channel",

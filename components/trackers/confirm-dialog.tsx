@@ -17,7 +17,7 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
 
 /**
  * "Are you sure?" for a destructive action (delete, unlink): runs `onConfirm`,

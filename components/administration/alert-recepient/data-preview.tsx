@@ -12,12 +12,11 @@ import {
 } from "@/components/ui/table";
 
 import { cn } from "@/lib/utils";
+import { EMPTY } from "@/components/common/data-table";
 import type {
   NotificationChannel,
   NotificationRecipient,
 } from "@/types/notification-recipients";
-
-const EMPTY = "—";
 
 const CHANNELS: Record<
   NotificationChannel,

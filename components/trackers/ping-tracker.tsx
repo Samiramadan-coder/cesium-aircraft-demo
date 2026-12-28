@@ -15,10 +15,10 @@ import type { Tracker } from "@/types/trackers";
 import {
   CancelButton,
   Notice,
-  TrackerLabel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
+import { TrackerLabel } from "./shared";
 import { useLoad } from "@/hooks/use-load";
 
 /** Sends a test ping as soon as it opens and shows the result. */

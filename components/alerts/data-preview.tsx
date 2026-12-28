@@ -11,13 +11,6 @@ import type {
   TrackedPilot,
   TrackedZone,
 } from "@/types/tracking";
-import {
-  EMPTY,
-  EmptyState,
-  HoursTable,
-  indexById,
-  rowClassName,
-} from "../engine-flight-hours/shared";
 import AlertMenu from "./alert-menu";
 import AlertSheet from "./alert-sheet";
 import LocationThumbnail from "./location-thumbnail";
@@ -28,6 +21,13 @@ import {
   userName,
   useCaptainName,
 } from "./shared";
+import {
+  EMPTY,
+  EmptyState,
+  DataTable,
+  rowClassName,
+} from "@/components/common/data-table";
+import { indexById } from "@/lib/utils";
 
 const COLUMNS = [
   { key: "location" },
@@ -83,7 +83,7 @@ export default function DataPreview({
 
   return (
     <>
-      <HoursTable
+      <DataTable
         columns={COLUMNS.map((column) => ({
           ...column,
           label: column.key === "actions" ? "" : t(`columns.${column.key}`),
@@ -200,7 +200,7 @@ export default function DataPreview({
             </TableRow>
           );
         })}
-      </HoursTable>
+      </DataTable>
 
       <AlertSheet
         alert={selected}

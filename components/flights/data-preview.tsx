@@ -9,15 +9,12 @@ import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
 import {
   AircraftName,
   ComplianceBadge,
-  EMPTY,
-  EmptyState,
-  HoursTable,
-  indexById,
-  rowClassName,
   useFlightType,
 } from "../engine-flight-hours/shared";
 import FlightMenu from "./flight-menu";
 import RouteThumbnail from "./route-thumbnail";
+import { EMPTY, EmptyState, DataTable, rowClassName } from "@/components/common/data-table";
+import { indexById } from "@/lib/utils";
 
 const COLUMNS = [
   { key: "flight" },
@@ -61,7 +58,7 @@ export default function DataPreview({
     format.dateTime(ms, { hour: "numeric", minute: "2-digit" });
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({
         ...column,
         label: column.key === "actions" ? "" : t(`columns.${column.key}`),
@@ -188,6 +185,6 @@ export default function DataPreview({
             </TableRow>
           );
         })}
-    </HoursTable>
+    </DataTable>
   );
 }

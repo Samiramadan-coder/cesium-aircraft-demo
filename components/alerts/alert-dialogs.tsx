@@ -44,7 +44,7 @@ import {
   Panel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "@/components/trackers/feedback";
+} from "@/components/common/feedback";
 import { ALERT_RESOLUTIONS, type Alert } from "@/types/alerts";
 import type { StaffMember } from "@/types/user";
 import { useAlertType } from "./shared";

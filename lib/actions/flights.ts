@@ -1,8 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api/client";
-import { runAction, type ActionResult } from "@/lib/api/errors";
+import type { ActionResult } from "@/lib/api/errors";
+import { runMutation } from "@/lib/actions/run-mutation";
 import type { CorrectFlightPayload } from "@/types/flights";
 
 /**
@@ -15,12 +15,10 @@ export async function correctFlight(
   flightId: string,
   payload: CorrectFlightPayload,
 ): Promise<ActionResult<unknown>> {
-  const result = await runAction(() =>
+  return runMutation("/[locale]/(main)", "layout", () =>
     api.patch<unknown>(
       `/v1/tracking/flights/${encodeURIComponent(flightId)}`,
       payload,
     ),
   );
-  if (result.ok) revalidatePath("/[locale]/(main)", "layout");
-  return result;
 }

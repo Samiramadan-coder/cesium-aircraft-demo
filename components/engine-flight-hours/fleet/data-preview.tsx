@@ -7,9 +7,9 @@ import type {
   FleetAircraft,
   MaintenanceAircraftOption,
 } from "@/types/engine-flight-hours";
-import { EmptyState } from "../shared";
 import AircraftCard from "./aircraft-card";
 import AircraftSheet from "./aircraft-sheet";
+import { EmptyState } from "@/components/common/data-table";
 
 export default function DataPreview({
   aircraft,

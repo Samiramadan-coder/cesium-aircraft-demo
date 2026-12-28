@@ -29,7 +29,7 @@ import {
   Panel,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
 import { applyServerErrors, controlClassName } from "@/components/form/form-controls";
 
 const FIELDS = ["model", "latestVersion"] as const;

@@ -2,8 +2,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import type { FlightsSummary } from "@/types/flights";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
-import { indexById } from "../engine-flight-hours/shared";
 import { HoursByAircraftChart, ViolationsTrendChart } from "./summary-charts";
+import { indexById } from "@/lib/utils";
 
 function ChartCard({
   title,

@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import {
   addAircraft,
   updateAircraft,
@@ -27,7 +27,7 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "@/components/trackers/feedback";
+} from "@/components/common/feedback";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

@@ -1,5 +1,5 @@
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import type { KPIS } from "@/types/flights";
 import ExportMenu from "./export-menu";
 

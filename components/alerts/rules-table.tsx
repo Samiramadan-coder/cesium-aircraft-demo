@@ -3,7 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { Bell, Mail, MessageSquare } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { updateAlertRule } from "@/lib/actions/alerts";
 import { ALERT_SEVERITIES } from "@/lib/search-params/alerts";
 import {
@@ -15,7 +15,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { usePermission } from "@/components/auth/permissions-provider";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { ErrorNotice } from "@/components/trackers/feedback";
+import { ErrorNotice } from "@/components/common/feedback";
 import {
   ALERT_CHANNELS,
   type AlertChannel,
@@ -23,12 +23,12 @@ import {
   type AlertRulePayload,
   type AlertSeverity,
 } from "@/types/alerts";
+import { SeverityBadge, useAlertType } from "./shared";
 import {
   EmptyState,
-  HoursTable,
+  DataTable,
   rowClassName,
-} from "../engine-flight-hours/shared";
-import { SeverityBadge, useAlertType } from "./shared";
+} from "@/components/common/data-table";
 
 const COLUMNS = [
   { key: "type" },
@@ -102,7 +102,7 @@ export default function RulesTable({ rules }: { rules: AlertRule[] }) {
     <div className="space-y-4">
       {error && <ErrorNotice message={error} />}
 
-      <HoursTable
+      <DataTable
         columns={COLUMNS.map((column) => ({
           ...column,
           label: t(`columns.${column.key}`),
@@ -187,7 +187,7 @@ export default function RulesTable({ rules }: { rules: AlertRule[] }) {
             </TableRow>
           );
         })}
-      </HoursTable>
+      </DataTable>
     </div>
   );
 }

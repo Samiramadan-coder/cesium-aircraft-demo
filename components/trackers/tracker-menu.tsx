@@ -26,7 +26,7 @@ import type { Tracker } from "@/types/trackers";
 import type { TrackedAircraft } from "@/types/tracking";
 import CheckFirmware from "./check-firmware";
 import ConfirmDialog from "./confirm-dialog";
-import { richTags } from "./feedback";
+import { richTags } from "@/components/common/feedback";
 import LinkTracker from "./link-tracker";
 import PingTracker from "./ping-tracker";
 import { aircraftLabel } from "./shared";

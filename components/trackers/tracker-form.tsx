@@ -10,7 +10,7 @@ import {
   type UseFormRegisterReturn,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { cn } from "cn";
+import { cn, withCurrent } from "@/lib/utils";
 import { addTracker, getTracker, updateTracker } from "@/lib/actions/trackers";
 import {
   createTrackerSchema,
@@ -35,7 +35,7 @@ import {
   ErrorNotice,
   dialogContentClassName,
   dialogFooterClassName,
-} from "./feedback";
+} from "@/components/common/feedback";
 import {
   FormSelect,
   applyServerErrors,
@@ -106,13 +106,6 @@ function toValues(details: TrackerDetails): TrackerValues {
   };
 }
 
-/** Select items for `values`, plus `current` when it isn't one of them. */
-function withCurrent(values: readonly string[], current: string | undefined) {
-  return toItems(
-    current && !values.includes(current) ? [current, ...values] : values,
-  );
-}
-
 /**
  * Add-tracker dialog, or — with `trackerId` — the edit dialog: it loads the
  * tracker, fills the same form and saves with PATCH.
@@ -175,15 +168,15 @@ export default function TrackerForm({
   });
   // The voltage and off-delay only apply to the voltage-based inputs.
   const usesVoltage = VOLTAGE_ENGINE_INPUTS.includes(currentEngineInput);
-  const modelItems = withCurrent(models, currentModel);
-  const engineerItems = withCurrent(engineers, currentInstaller);
+  const modelItems = toItems(withCurrent(models, currentModel));
+  const engineerItems = toItems(withCurrent(engineers, currentInstaller));
   const simItems = toItems(SIM_CARRIERS.map((item) => item.value));
   const powerItems = POWER_SOURCES.map((value) => ({
     value,
     label: powerLabel(value),
   }));
   const engineItems = withCurrent(ENGINE_INPUTS, currentEngineInput).map(
-    (item) => ({ ...item, label: engineLabel(item.value) }),
+    (value) => ({ value, label: engineLabel(value) }),
   );
 
   function setOpen(next: boolean) {

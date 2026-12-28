@@ -17,9 +17,9 @@ import { getAircraftProfiles, getPilots } from "@/lib/data/engine-hours";
 import {
   getFlightEvents,
   getFlightReplay,
-  getZones,
   highestCeilingFt,
 } from "@/lib/data/flights";
+import { getZones } from "@/lib/data/zones";
 import type { FlightEvents } from "@/types/flights";
 import type { Aerodrome } from "@/types/tracking";
 

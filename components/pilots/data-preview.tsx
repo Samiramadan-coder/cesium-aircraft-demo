@@ -1,16 +1,16 @@
 import { useLocale, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { TableCell, TableRow } from "@/components/ui/table";
+import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
+import PilotMenu from "./pilot-menu";
 import {
   EMPTY,
   EmptyState,
-  HoursTable,
+  DataTable,
   rowClassName,
-} from "@/components/engine-flight-hours/shared";
-import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
-import PilotMenu from "./pilot-menu";
+} from "@/components/common/data-table";
 
 const COLUMNS = [
   { key: "pilot" },
@@ -42,7 +42,7 @@ export default function DataPreview({
   );
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({
         ...column,
         label: t(`columns.${column.key}`),
@@ -127,6 +127,6 @@ export default function DataPreview({
           </TableRow>
         );
       })}
-    </HoursTable>
+    </DataTable>
   );
 }

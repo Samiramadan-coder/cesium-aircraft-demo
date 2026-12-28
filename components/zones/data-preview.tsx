@@ -1,15 +1,15 @@
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { TableCell, TableRow } from "@/components/ui/table";
-import {
-  EmptyState,
-  HoursTable,
-  rowClassName,
-} from "@/components/engine-flight-hours/shared";
 import { DATE_TIME_FORMAT } from "@/components/trackers/shared";
 import type { TrackedZone } from "@/types/tracking";
 import { ZoneStatusBadge, useLabel, useZoneName } from "./shared";
 import ZoneMenu from "./zone-menu";
+import {
+  EmptyState,
+  DataTable,
+  rowClassName,
+} from "@/components/common/data-table";
 
 const COLUMNS = [
   { key: "zone" },
@@ -47,7 +47,7 @@ export default function DataPreview({
     format.number(value, { maximumFractionDigits: 2 });
 
   return (
-    <HoursTable
+    <DataTable
       columns={COLUMNS.map((column) => ({
         ...column,
         label: t(`columns.${column.key}`),
@@ -140,6 +140,6 @@ export default function DataPreview({
           </TableRow>
         );
       })}
-    </HoursTable>
+    </DataTable>
   );
 }

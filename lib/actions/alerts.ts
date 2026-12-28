@@ -1,8 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api/client";
-import { runAction, type ActionResult } from "@/lib/api/errors";
+import type { ActionResult } from "@/lib/api/errors";
+import { runMutation } from "@/lib/actions/run-mutation";
 import type {
   AcknowledgeAlertPayload,
   AlertRulePayload,
@@ -18,11 +18,8 @@ const alertPath = (alertId: string, action: string) =>
  * Runs a change and, when it succeeds, refreshes the alerts pages — the
  * table and the KPIs (rendered by the layout) both come from the server.
  */
-async function mutate<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
-  const result = await runAction(fn);
-  if (result.ok) revalidatePath("/[locale]/(main)/alerts", "layout");
-  return result;
-}
+const mutate = <T>(fn: () => Promise<T>) =>
+  runMutation("/[locale]/(main)/alerts", "layout", fn);
 
 export async function acknowledgeAlert(
   alertId: string,

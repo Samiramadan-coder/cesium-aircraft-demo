@@ -6,7 +6,7 @@ import Pagination from "@/components/flights/pagination";
 import { api } from "@/lib/api/client";
 import { getAlerts } from "@/lib/data/alerts";
 import { getAircraftProfiles, getPilots } from "@/lib/data/engine-hours";
-import { getZones } from "@/lib/data/flights";
+import { getZones } from "@/lib/data/zones";
 import { navPageMetadata } from "@/lib/page-metadata";
 import {
   hasAlertFilters,

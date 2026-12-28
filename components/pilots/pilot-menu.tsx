@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import ConfirmDialog from "@/components/trackers/confirm-dialog";
-import { richTags } from "@/components/trackers/feedback";
+import { richTags } from "@/components/common/feedback";
 import type { TrackedPilot } from "@/types/tracking";
 import PilotForm from "./pilot-form";
 

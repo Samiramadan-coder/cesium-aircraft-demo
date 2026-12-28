@@ -1,8 +1,8 @@
 import { TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import type { FlightAlert } from "@/types/flights";
-import { EMPTY } from "../../engine-flight-hours/shared";
+import { EMPTY } from "@/components/common/data-table";
 
 /**
  * The flight's zone events, under the replay and across the page width: a
