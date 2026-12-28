@@ -223,7 +223,7 @@ export default function TrackerForm({
       {trigger && <DialogTrigger render={trigger} />}
 
       <DialogContent
-        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl`}
+        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] sm:max-w-xl`}
       >
         <form
           noValidate

@@ -87,7 +87,7 @@ export default function AircraftSheet({
 
   return (
     <Sheet open={!!aircraft} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto border-border bg-card text-foreground sm:max-w-md *:data-[slot=sheet-close]:text-foreground-2">
+      <SheetContent className="w-full gap-0 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] border-border bg-card text-foreground sm:max-w-md *:data-[slot=sheet-close]:text-foreground-2">
         {shown && (
           <>
             <SheetHeader className="flex-row items-center gap-3 p-4 pe-12">

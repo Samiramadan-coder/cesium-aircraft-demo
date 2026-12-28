@@ -99,7 +99,7 @@ export default function RecipientForm({
       <DialogTrigger render={trigger} />
 
       <DialogContent
-        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg`}
+        className={`${dialogContentClassName} max-h-[calc(100dvh-2rem)] overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] sm:max-w-lg`}
       >
         <form
           noValidate

@@ -61,7 +61,7 @@ export default function AlertSheet({
 
   return (
     <Sheet open={!!alert} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto border-border bg-card text-foreground sm:max-w-md *:data-[slot=sheet-close]:text-foreground-2">
+      <SheetContent className="w-full gap-0 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] border-border bg-card text-foreground sm:max-w-md *:data-[slot=sheet-close]:text-foreground-2">
         {shown && (
           <>
             <SheetHeader className="items-start gap-1.5 p-4 pe-12">

@@ -146,7 +146,7 @@ export default function BoundaryEditor({
         <ErrorNotice message={t("boundaryEditor.otherFieldsInvalid")} />
       )}
 
-      <div className="max-h-[calc(100dvh-26rem)] min-h-40 overflow-y-auto">
+      <div className="max-h-[calc(100dvh-26rem)] min-h-40 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl]">
         <BoundaryFields
           control={control}
           register={register}
