@@ -22,6 +22,7 @@ import type { FirmwareVersion, Tracker } from "@/types/trackers";
 import type { TrackedAircraft } from "@/types/tracking";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { EMPTY } from "@/components/common/data-table";
+import { simLabel } from "./options";
 
 const JUST_NOW_MS = 60_000;
 
@@ -136,7 +137,7 @@ export default function DataPreview({
                   <AircraftCell aircraft={tracker.aircraft} />
                 </TableCell>
                 <TableCell>
-                  <p className="text-foreground">{tracker.sim ?? EMPTY}</p>
+                  <p className="text-foreground">{tracker.sim ? simLabel(tracker.sim) : EMPTY}</p>
                   {tracker.simNumber && (
                     <p
                       dir="ltr"

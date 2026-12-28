@@ -29,6 +29,7 @@ import {
 import TrackerHealthTab from "./tracker-health";
 import { useLoad } from "@/hooks/use-load";
 import { EMPTY } from "@/components/common/data-table";
+import { simLabel } from "./options";
 
 const TABS = ["overview", "liveStatus", "configuration", "health"] as const;
 
@@ -194,7 +195,7 @@ function Overview({
           details.installedBy && t("installedBy", { name: details.installedBy })
         }
       />
-      <Row label={t("sim")} value={details.sim} />
+      <Row label={t("sim")} value={details.sim && simLabel(details.sim)} />
       <Row
         label={t("simNumber")}
         value={details.simNumber && maskNumber(details.simNumber)}

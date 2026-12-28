@@ -49,6 +49,7 @@ import {
   VOLTAGE_ENGINE_INPUTS,
   POWER_SOURCES,
   SIM_CARRIERS,
+  simLabel,
   TRACKER_MODELS,
 } from "./options";
 import { useOptionLabel } from "./shared";
@@ -170,7 +171,10 @@ export default function TrackerForm({
   const usesVoltage = VOLTAGE_ENGINE_INPUTS.includes(currentEngineInput);
   const modelItems = toItems(withCurrent(models, currentModel));
   const engineerItems = toItems(withCurrent(engineers, currentInstaller));
-  const simItems = toItems(SIM_CARRIERS.map((item) => item.value));
+  const simItems = SIM_CARRIERS.map(({ value }) => ({
+    value,
+    label: simLabel(value),
+  }));
   const powerItems = POWER_SOURCES.map((value) => ({
     value,
     label: powerLabel(value),
@@ -428,7 +432,6 @@ function UnitInput({
           inputMode="decimal"
           min={0}
           step={step}
-          dir="ltr"
           className={cn(controlClassName, "pe-14")}
           {...fieldA11yProps(field.name, error)}
           {...field}

@@ -106,7 +106,7 @@ export default function DataPreview({ staff }: { staff: StaffMember[] }) {
                       {t("noPermissions")}
                     </span>
                   ) : (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex gap-1.5">
                       {granted.map((key) => (
                         <Badge
                           key={key}

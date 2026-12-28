@@ -1,7 +1,7 @@
 {
   "Metadata": {
-    "title": "Aircraft Tracking Demo",
-    "description": "Live 3D aircraft tracking with flight zones, built on Cesium and Next.js."
+    "title": "Emirates Falcons Aviation · Flight Tracking",
+    "description": "Live flight tracking, zones, alerts and engine hours for Emirates Falcons Aviation."
   },
   "AircraftDemo": {
     "loadingGlobe": "Loading 3D globe…",
@@ -261,7 +261,12 @@
   },
   "Common": {
     "retry": "Try again",
-    "errorReference": "Reference: {digest}"
+    "errorReference": "Reference: {digest}",
+    "notFound": {
+      "title": "Page not found",
+      "description": "This page doesn't exist. Check the address, or go back to the live map.",
+      "home": "Go to Live Flights"
+    }
   },
   "EngineHours": {
     "title": "Engine & Flight Hours",
@@ -663,7 +668,7 @@
   },
   "Flights": {
     "title": "Flight History",
-    "subtitle": "Browse completed flights for the last 30 days, including routes, durations and zone events.",
+    "subtitle": "Browse completed flights, including routes, durations and zone events.",
     "export": {
       "button": "Export",
       "csv": "Export CSV",

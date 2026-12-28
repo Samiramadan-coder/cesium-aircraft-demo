@@ -91,7 +91,6 @@ function NumberField({
           min={min}
           max={max}
           step={step}
-          dir="ltr"
           className={cn(controlClassName, "pe-12")}
           {...fieldA11yProps(name, error)}
           {...register(name, { valueAsNumber: true })}

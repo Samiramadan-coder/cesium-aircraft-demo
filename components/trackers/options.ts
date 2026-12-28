@@ -1,6 +1,12 @@
 // TODO: confirm these lists with the backend (or load them from the API).
 export const TRACKER_MODELS = ["Teltonika FMC650", "Teltonika FMC234"] as const;
 
+/**
+ * A SIM operator's name kept left-to-right: in Arabic "e&" read as "&e".
+ * Unicode isolates, so it works in plain strings (select items) too.
+ */
+export const simLabel = (sim: string) => `\u2066${sim}\u2069`;
+
 /** SIM operators and their default APN. */
 export const SIM_CARRIERS = [
   { value: "e&", apn: "etisalat.ae" },

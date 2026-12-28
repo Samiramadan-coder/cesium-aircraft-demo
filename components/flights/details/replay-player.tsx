@@ -169,7 +169,7 @@ export default function ReplayPlayer({
 
   return (
     <div className="space-y-4">
-      <div className="relative h-[max(26rem,min(70vh,46rem))] overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+      <div className="@container relative h-[max(26rem,min(70vh,46rem))] overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         {mapFailed ? (
           <p className="flex h-full items-center justify-center text-sm text-foreground-2">
             {t("mapUnavailable")}

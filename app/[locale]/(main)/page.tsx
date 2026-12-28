@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { AircraftDemo } from "@/components/aircraft/aircraft-demo";
 import { api } from "@/lib/api/client";
+import { navPageMetadata } from "@/lib/page-metadata";
 import {
   toAircraftEvents,
   toAircraftTrail,
@@ -16,6 +17,8 @@ import type {
   TimelineEvent,
   TrailPoint,
 } from "@/types/tracking";
+
+export const generateMetadata = navPageMetadata("live");
 
 /** How far back each aircraft's route is drawn. */
 const TRAIL_MINUTES = 60;
