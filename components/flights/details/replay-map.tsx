@@ -45,8 +45,6 @@ export type ReplayMapApi = {
 
 /** How often the current time is reported to React while playing. */
 const TICK_INTERVAL_MS = 100;
-/** Ground points are measured on the 3D world for at most this long. */
-const GROUND_SAMPLE_TIMEOUT_MS = 6_000;
 
 // Follow camera: starting distance and downward tilt behind the aircraft,
 // and the zoom range the user can scroll within.
@@ -126,29 +124,123 @@ export type ReplayMapLabels = {
   gapDuration: (seconds: number) => string;
 };
 
+/** Ground points measured this far apart along the track, meters; the
+ * ones between are interpolated (the surface is smooth over that). */
+const GROUND_ANCHOR_SPACING_M = 15;
+/** Measured per call: each point costs ~70 ms in the 3D tiles. */
+const GROUND_BATCH = 8;
+/** Tries per point: the first ones can come back empty while the 3D tiles
+ * are still loading. */
+const GROUND_TRIES = 4;
+const GROUND_RETRY_DELAY_MS = 1_000;
+
 /**
- * Ground heights for the points drawn on the ground, from the 3D world where
- * it has loaded, else the aerodrome's measured ground.
+ * The ground points whose height is measured: the first and last of each run
+ * on the ground, and one every GROUND_ANCHOR_SPACING_M between (parked
+ * stretches collapse into one).
  */
-async function groundHeights(ground: GroundModel, samples: ReplaySample[]) {
-  const onGround = samples
-    .map((sample, index) => ({ sample, index }))
-    .filter(({ sample }) => sample.onGround);
-  const heights = new Map<number, number>();
-  if (onGround.length === 0) return heights;
-  const sampled = await Promise.race([
-    ground.sampleGroundMany(
-      onGround.map(({ sample }) => ({ lat: sample.lat, lng: sample.lon })),
-    ),
-    new Promise<undefined>((resolve) =>
-      setTimeout(() => resolve(undefined), GROUND_SAMPLE_TIMEOUT_MS),
-    ),
-  ]);
-  onGround.forEach(({ index }, i) => {
-    const height = sampled?.[i];
-    if (height !== undefined) heights.set(index, height + MEASURED_GROUND_CLEARANCE_M);
+function groundAnchors(samples: ReplaySample[]) {
+  const anchors: number[] = [];
+  let last: ReplaySample | undefined;
+  samples.forEach((s, i) => {
+    if (!s.onGround) return;
+    const runStart = i === 0 || !samples[i - 1].onGround;
+    const runEnd = i === samples.length - 1 || !samples[i + 1].onGround;
+    const far =
+      !last ||
+      Math.hypot(
+        (s.lat - last.lat) * 111_320,
+        (s.lon - last.lon) * 111_320 * Math.cos((s.lat * Math.PI) / 180),
+      ) >= GROUND_ANCHOR_SPACING_M;
+    if (runStart || runEnd || far) {
+      anchors.push(i);
+      last = s;
+    }
   });
+  return anchors;
+}
+
+/**
+ * Heights for every point on the ground from the anchors measured so far:
+ * interpolated between the measured anchors on either side within the same
+ * run on the ground, or the nearest one at a run's ends.
+ */
+function interpolateGround(samples: ReplaySample[], measured: Map<number, number>) {
+  const heights = new Map<number, number>();
+  let i = 0;
+  while (i < samples.length) {
+    if (!samples[i].onGround) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < samples.length && samples[j + 1].onGround) j++;
+    const known = [...measured.keys()].filter((k) => k >= i && k <= j).sort((a, b) => a - b);
+    if (known.length > 0) {
+      let k = 0;
+      for (let n = i; n <= j; n++) {
+        while (k + 1 < known.length && known[k + 1] <= n) k++;
+        const a = known[k];
+        const b = known[k + 1];
+        const ha = measured.get(a)!;
+        heights.set(
+          n,
+          n <= a || b === undefined
+            ? ha
+            : ha + ((measured.get(b)! - ha) * (n - a)) / (b - a),
+        );
+      }
+    }
+    i = j + 1;
+  }
   return heights;
+}
+
+/**
+ * Measures the ground under the track in the background, nearest the moment
+ * being played first, and hands every improvement to `apply`. Measuring all
+ * at once took far too long (1,380 points ≈ 100 s), so the aircraft was put
+ * at the aerodrome's one height, meters under a higher apron.
+ */
+async function refineGround(
+  ground: GroundModel,
+  samples: ReplaySample[],
+  nowMs: () => number,
+  apply: (heights: Map<number, number>) => void,
+  cancelled: () => boolean,
+) {
+  const pending = new Set(groundAnchors(samples));
+  const tries = new Map<number, number>();
+  const measured = new Map<number, number>();
+  while (pending.size > 0 && !cancelled()) {
+    const now = nowMs();
+    const batch = [...pending]
+      .sort((a, b) => Math.abs(samples[a].time - now) - Math.abs(samples[b].time - now))
+      .slice(0, GROUND_BATCH);
+    const heights = await ground.sampleGroundMany(
+      batch.map((i) => ({ lat: samples[i].lat, lng: samples[i].lon })),
+    );
+    if (cancelled()) return;
+    let missed = 0;
+    batch.forEach((index, n) => {
+      const height = heights[n];
+      const tried = (tries.get(index) ?? 0) + 1;
+      tries.set(index, tried);
+      if (height !== undefined) {
+        measured.set(index, height + MEASURED_GROUND_CLEARANCE_M);
+        pending.delete(index);
+      } else if (tried >= GROUND_TRIES) {
+        pending.delete(index);
+      } else {
+        missed++;
+      }
+    });
+    if (measured.size > 0) apply(interpolateGround(samples, measured));
+    // Nothing came back: tiles still loading; wait a moment.
+    if (missed === batch.length) {
+      await new Promise((resolve) => setTimeout(resolve, GROUND_RETRY_DELAY_MS));
+    }
+  }
 }
 
 function createReplayScene(
@@ -157,7 +249,6 @@ function createReplayScene(
   ground: GroundModel,
   input: ReplaySceneInput,
   samples: ReplaySample[],
-  groundAt: Map<number, number>,
   onTime: (time: number) => void,
   onEnded: () => void,
   onLoaded: () => void,
@@ -268,13 +359,14 @@ function createReplayScene(
     }
   });
 
-  // Positions: on the ground, on the surface measured under each point; in
+  // Positions: on the ground, the aerodrome surface until the ground under
+  // each point is measured (refineGround); in
   // the air, the smoothed altitude corrected to the ellipsoid.
-  const positions = samples.map((s, i) =>
+  const positions = samples.map((s) =>
     Cesium.Cartesian3.fromDegrees(
       s.lon,
       s.lat,
-      groundAt.get(i) ?? ground.toHeight(s.lat, s.lon, s.altitudeFt, s.onGround),
+      ground.toHeight(s.lat, s.lon, s.altitudeFt, s.onGround),
     ),
   );
   const times = samples.map((s) => Cesium.JulianDate.fromDate(new Date(s.time)));
@@ -313,6 +405,7 @@ function createReplayScene(
       frame,
     );
 
+  const velocities: CesiumModule.Cartesian3[] = [];
   samples.forEach((s, i) => {
     const point = positions[i];
     const previous = i > 0 ? samples[i - 1] : undefined;
@@ -347,7 +440,8 @@ function createReplayScene(
         s.onGround ? 0 : s.climbFpm * FPM_TO_MPS,
       );
     }
-    position.addSample(times[i], point, [hermiteVelocity(Cesium, velocity)]);
+    velocities[i] = hermiteVelocity(Cesium, velocity);
+    position.addSample(times[i], point, [velocities[i]]);
     orientation.addSample(times[i], attitude(point, s.heading, s.pitch, s.roll));
     groundState.addSample(times[i], s.onGround ? 1 : 0);
     engine.addSample(times[i], s.engineOn ? 1 : 0);
@@ -825,6 +919,19 @@ function createReplayScene(
       clock.currentTime = Cesium.JulianDate.fromDate(new Date(time));
       report();
     },
+    /** The moment being played, Unix ms. */
+    currentTime() {
+      return Cesium.JulianDate.toDate(clock.currentTime).getTime();
+    },
+    /** Measured ground heights (ellipsoid, m) for points on the ground. */
+    setGroundHeights(heights: Map<number, number>) {
+      for (const [i, height] of heights) {
+        const s = samples[i];
+        const point = Cesium.Cartesian3.fromDegrees(s.lon, s.lat, height);
+        positions[i] = point;
+        position.addSample(times[i], point, [velocities[i]]);
+      }
+    },
     destroy() {
       removeTickListener();
       removeChaseListener();
@@ -900,8 +1007,6 @@ export default function ReplayMap(props: ReplayMapProps) {
         if (cancelled) return;
         const samples = prepareReplayTrack(current.points);
         if (samples.length === 0) throw new Error("No usable track points");
-        const groundAt = await groundHeights(ground, samples);
-        if (cancelled) return;
 
         const scene = createReplayScene(
           Cesium,
@@ -919,7 +1024,6 @@ export default function ReplayMap(props: ReplayMapProps) {
             labels: current.labels,
           },
           samples,
-          groundAt,
           (time) => propsRef.current.onTime(time),
           () => propsRef.current.onEnded(),
           () => setLoaded(true),
@@ -930,6 +1034,13 @@ export default function ReplayMap(props: ReplayMapProps) {
         scene.setPlaying(latest.playing);
         sceneRef.current = scene;
         latest.onReady({ seek: scene.seek });
+        void refineGround(
+          ground,
+          samples,
+          scene.currentTime,
+          scene.setGroundHeights,
+          () => cancelled,
+        );
       })
       .catch((error) => {
         console.error(error);

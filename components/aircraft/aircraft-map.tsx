@@ -27,6 +27,7 @@ import {
   northWestUpFrame as createNorthWestUpFrame,
   velocityVector,
   hermiteVelocity,
+  MEASURED_GROUND_CLEARANCE_M,
 } from "@/lib/aircraft/ground";
 import {
   DEFAULT_AIRCRAFT_MODEL_URL,
@@ -467,13 +468,31 @@ function createAircraftScene(
     lat: number,
     lng: number,
     velocity: CesiumModule.Cartesian3,
+    tries = 3,
   ) {
     sampleGround(lat, lng).then((height) => {
-      if (height === undefined || viewer.isDestroyed()) return;
+      if (viewer.isDestroyed()) return;
+      if (height === undefined) {
+        // 3D tiles still loading there: try again shortly, else the
+        // aircraft stays at the aerodrome's one height, which is meters
+        // under a higher apron.
+        if (tries > 1) {
+          setTimeout(
+            () => settleOnGround(track, time, lat, lng, velocity, tries - 1),
+            1_000,
+          );
+        }
+        return;
+      }
       // Dropped meanwhile (signal gap reset) or not this track any more.
       if (tracks.get(track.entity.id) !== track) return;
       if (Cesium.JulianDate.lessThan(time, track.firstSample)) return;
-      const point = Cesium.Cartesian3.fromDegrees(lng, lat, height);
+      // Just above the measured surface, so the tyres don't flicker into it.
+      const point = Cesium.Cartesian3.fromDegrees(
+        lng,
+        lat,
+        height + MEASURED_GROUND_CLEARANCE_M,
+      );
       track.position.addSample(time, point, [hermiteVelocity(Cesium, velocity)]);
       if (Cesium.JulianDate.equals(time, track.lastSample)) {
         track.lastPoint = point;

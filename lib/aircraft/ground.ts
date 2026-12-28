@@ -110,10 +110,45 @@ export function createGroundModel(Cesium: Cesium, viewer: CesiumModule.Viewer) {
     return height;
   }
 
-  /** Measures the ground at the aerodrome; resolves when done or given up. */
+  /**
+   * Measures the ground at the aerodrome; resolves when done or given up.
+   * The last measurement is kept in the browser: while the 3D tiles load
+   * slowly the first try can fail, which left altitudes uncorrected (tens of
+   * meters off). With a stored one the map starts at once and the stored
+   * value is refreshed in the background.
+   */
   async function measureGround(layout: AirfieldLayout | null) {
     if (!layout) return;
     const { lat, lng } = layout.referencePoint;
+    const key = `aerodrome-ground:${lat.toFixed(5)},${lng.toFixed(5)},${layout.elevationFt}`;
+    const applyGround = (ground: number) => {
+      seaLevelOffsetM = ground - layout.elevationFt * FEET_TO_METERS;
+      aerodrome = {
+        center: Cesium.Cartesian3.fromDegrees(lng, lat, 0),
+        groundM: ground,
+      };
+    };
+    const stored = readStoredGround(key, layout.elevationFt);
+    if (stored !== undefined) {
+      applyGround(stored);
+      void measureAerodrome(layout).then((ground) => {
+        if (ground !== undefined) storeGround(key, ground);
+      });
+      return;
+    }
+    const ground = await measureAerodrome(layout);
+    if (ground === undefined) {
+      console.warn(
+        "Could not measure the aerodrome ground; altitudes are not corrected.",
+      );
+      return;
+    }
+    applyGround(ground);
+    storeGround(key, ground);
+  }
+
+  /** The aerodrome's ground height (ellipsoid, m), or undefined after the timeout. */
+  async function measureAerodrome(layout: AirfieldLayout) {
     // The 3D world is a meter or several off from point to point (238 m at
     // the reference point, 242 m at the runway ends), so the middle value
     // of several points is used.
@@ -129,19 +164,10 @@ export function createGroundModel(Cesium: Cesium, viewer: CesiumModule.Viewer) {
       const ground = heights[Math.floor(heights.length / 2)];
       const offset = (ground ?? NaN) - layout.elevationFt * FEET_TO_METERS;
       // The geoid is within ±110 m of the ellipsoid; anything else is a miss.
-      if (Number.isFinite(offset) && Math.abs(offset) < 110) {
-        seaLevelOffsetM = offset;
-        aerodrome = {
-          center: Cesium.Cartesian3.fromDegrees(lng, lat, 0),
-          groundM: ground,
-        };
-        return;
-      }
+      if (Number.isFinite(offset) && Math.abs(offset) < 110) return ground;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    console.warn(
-      "Could not measure the aerodrome ground; altitudes are not corrected.",
-    );
+    return undefined;
   }
 
   return {
@@ -158,6 +184,29 @@ export function createGroundModel(Cesium: Cesium, viewer: CesiumModule.Viewer) {
 }
 
 export type GroundModel = ReturnType<typeof createGroundModel>;
+
+/** A stored aerodrome ground height, if plausible (geoid within ±110 m). */
+function readStoredGround(key: string, elevationFt: number) {
+  try {
+    const value = Number(window.localStorage.getItem(key));
+    const offset = value - elevationFt * FEET_TO_METERS;
+    return window.localStorage.getItem(key) !== null &&
+      Number.isFinite(value) &&
+      Math.abs(offset) < 110
+      ? value
+      : undefined;
+  } catch {
+    return undefined; // storage blocked
+  }
+}
+
+function storeGround(key: string, ground: number) {
+  try {
+    window.localStorage.setItem(key, String(ground));
+  } catch {
+    // storage blocked or full: measured again next time
+  }
+}
 
 /**
  * Velocity (Earth-fixed, m/s) at `point` for a heading (degrees from north),
