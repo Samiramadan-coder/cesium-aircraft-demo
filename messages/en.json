@@ -390,6 +390,7 @@
         "groundRun": "Ground run",
         "checkride": "Checkride",
         "rental": "Rental",
+        "trial": "Trial Flight",
         "trialFlight": "Trial Flight",
         "navigation": "Navigation",
         "test": "Test flight"
@@ -1269,9 +1270,17 @@
       "alertRecipients": "Alert recipients",
       "secondsUnit": "sec",
       "knotsUnit": "kt",
+      "metersUnit": "m",
       "engineDetectionMethod": "Engine detection",
       "dataRetentionMonths": "Data retention",
       "monthsValue": "{count, plural, one {# month} other {# months}}",
+      "landingTitle": "Landing detection",
+      "landingDescription": "How a touch-and-go, a stop-and-go and a full stop are told apart. New values apply to landings from now on.",
+      "touchAndGoMaxGroundSec": "Touch-and-go: longest ground time",
+      "touchAndGoMinSpeedKt": "Touch-and-go: lowest speed",
+      "stopSpeedKt": "Stopped below",
+      "stopAndGoMaxSec": "Full stop after",
+      "runwayHalfWidthM": "Runway half-width",
       "engineMethods": {
         "ignition": "Ignition input"
       },
@@ -1282,7 +1291,8 @@
         "numberRequired": "Enter a number.",
         "wholeNumber": "Use a whole number.",
         "positive": "Must be greater than 0.",
-        "recipientsRequired": "Pick at least one recipient."
+        "recipientsRequired": "Pick at least one recipient.",
+        "outOfRange": "Between {min} and {max}."
       }
     },
     "aerodrome": {

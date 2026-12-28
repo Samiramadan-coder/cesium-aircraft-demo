@@ -390,6 +390,7 @@
         "groundRun": "تشغيل أرضي",
         "checkride": "رحلة اختبار",
         "rental": "تأجير",
+        "trial": "رحلة تجريبية",
         "trialFlight": "رحلة تجريبية",
         "navigation": "ملاحة",
         "test": "رحلة اختبار"
@@ -1269,9 +1270,17 @@
       "alertRecipients": "مستلمو التنبيهات",
       "secondsUnit": "ث",
       "knotsUnit": "عقدة",
+      "metersUnit": "م",
       "engineDetectionMethod": "طريقة اكتشاف المحرك",
       "dataRetentionMonths": "مدة الاحتفاظ بالبيانات",
       "monthsValue": "{count, plural, zero {# شهر} one {شهر واحد} two {شهران} few {# أشهر} many {# شهرًا} other {# شهر}}",
+      "landingTitle": "رصد الهبوط",
+      "landingDescription": "كيف يُفرَّق بين اللمس والإقلاع والتوقف ثم الإقلاع والتوقف الكامل. القيم الجديدة تنطبق على الهبوطات من الآن.",
+      "touchAndGoMaxGroundSec": "اللمس والإقلاع: أقصى زمن على الأرض",
+      "touchAndGoMinSpeedKt": "اللمس والإقلاع: أدنى سرعة",
+      "stopSpeedKt": "يُعتبر متوقفًا تحت",
+      "stopAndGoMaxSec": "توقف كامل بعد",
+      "runwayHalfWidthM": "نصف عرض المدرج",
       "engineMethods": {
         "ignition": "مدخل الإشعال"
       },
@@ -1282,7 +1291,8 @@
         "numberRequired": "أدخل رقمًا.",
         "wholeNumber": "استخدم رقمًا صحيحًا.",
         "positive": "يجب أن يكون أكبر من 0.",
-        "recipientsRequired": "اختر مستلمًا واحدًا على الأقل."
+        "recipientsRequired": "اختر مستلمًا واحدًا على الأقل.",
+        "outOfRange": "بين {min} و{max}."
       }
     },
     "aerodrome": {

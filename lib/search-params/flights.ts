@@ -5,6 +5,7 @@ import {
   parseAsString,
   parseAsStringLiteral,
 } from "nuqs/server";
+import { FLIGHT_TYPES } from "@/types/flights";
 import { toIsoDay } from "./engine-hours";
 
 /** `?range=` values accepted by `GET /v1/tracking/flights`. */
@@ -26,14 +27,6 @@ export const AIRCRAFT_TYPES = [
   "Light Sport Aircraft",
   "Gyrocopter",
   "Paramotor",
-] as const;
-
-export const FLIGHT_TYPES = [
-  "trial",
-  "training",
-  "rental",
-  "checkride",
-  "groundRun",
 ] as const;
 
 /** The filter's values; the flight itself reports `warnings` (plural). */

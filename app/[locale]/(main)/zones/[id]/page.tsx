@@ -12,7 +12,10 @@ import type { ZoneComputed, ZoneVersion } from "@/types/tracking";
 
 type Props = { params: Promise<{ locale: string; id: string }> };
 
-/** The zone with this id; there's no single-zone endpoint, so it's the list. */
+/**
+ * The zone with this id, from the list: the page needs the other zones too
+ * (drawn around it), so one list call serves both.
+ */
 async function getZone(id: string) {
   const zones = await getZones();
   return { zone: zones.find((item) => item.id === id), zones };

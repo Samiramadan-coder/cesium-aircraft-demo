@@ -8,10 +8,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { cn } from "cn";
 import { updateTrackingSettings } from "@/lib/actions/zones";
 import {
+  LANDING_LIMITS,
   createTrackingSettingsSchema,
+  type LandingLimit,
   type TrackingSettingsValues,
 } from "@/lib/validations/tracking-settings";
 import { LabeledField, fieldA11yProps } from "@/components/form/labeled-field";
+import type { FieldError, UseFormRegister } from "react-hook-form";
 import {
   applyServerErrors,
   controlClassName,
@@ -23,11 +26,20 @@ import { ErrorNotice, Notice } from "@/components/trackers/feedback";
 import { ALERT_CHANNELS, type AlertChannel } from "@/types/alerts";
 import type { TrackingSettings as Settings } from "@/types/tracking";
 
+const LANDING_FIELDS = Object.keys(LANDING_LIMITS) as LandingLimit[];
+
 const FIELDS = [
   "signalLossTimeoutSec",
   "flightDetectionSpeedKt",
   "alertRecipients",
+  ...LANDING_FIELDS,
 ] as const;
+
+const UNIT_KEYS = {
+  seconds: "secondsUnit",
+  knots: "knotsUnit",
+  meters: "metersUnit",
+} as const;
 
 const CHANNEL_ICONS: Record<AlertChannel, typeof Bell> = {
   operations: Bell,
@@ -39,11 +51,64 @@ const toValues = (settings: Settings): TrackingSettingsValues => ({
   signalLossTimeoutSec: settings.signalLossTimeoutSec,
   flightDetectionSpeedKt: settings.flightDetectionSpeedKt,
   alertRecipients: settings.alertRecipients,
+  touchAndGoMaxGroundSec: settings.touchAndGoMaxGroundSec,
+  touchAndGoMinSpeedKt: settings.touchAndGoMinSpeedKt,
+  stopSpeedKt: settings.stopSpeedKt,
+  stopAndGoMaxSec: settings.stopAndGoMaxSec,
+  runwayHalfWidthM: settings.runwayHalfWidthM,
 });
 
+type NumberFieldName = Exclude<keyof TrackingSettingsValues, "alertRecipients">;
+
+/** A number input with its unit inside, e.g. "60 sec". */
+function NumberField({
+  name,
+  label,
+  unit,
+  min,
+  max,
+  step = 1,
+  required,
+  error,
+  register,
+}: {
+  name: NumberFieldName;
+  label: string;
+  unit: string;
+  min: number;
+  max?: number;
+  step?: number | "any";
+  required?: boolean;
+  error?: FieldError;
+  register: UseFormRegister<TrackingSettingsValues>;
+}) {
+  return (
+    <LabeledField id={name} label={label} error={error} required={required}>
+      <div className="relative">
+        <Input
+          type="number"
+          inputMode={step === 1 ? "numeric" : "decimal"}
+          min={min}
+          max={max}
+          step={step}
+          dir="ltr"
+          className={cn(controlClassName, "pe-12")}
+          {...fieldA11yProps(name, error)}
+          {...register(name, { valueAsNumber: true })}
+        />
+        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-foreground-2">
+          {unit}
+        </span>
+      </div>
+    </LabeledField>
+  );
+}
+
 /**
- * The club-wide tracking settings under the zones table: three editable
- * fields saved with `PUT /v1/tracking/settings`, and the rest read-only.
+ * The club-wide tracking settings under the zones table, saved with
+ * `PUT /v1/tracking/settings`: signal loss, flight detection, alert
+ * recipients and the landing-detection limits (when the API sends them);
+ * the rest is read-only.
  */
 export default function TrackingSettings({ settings }: { settings: Settings }) {
   const t = useTranslations("Zones.settings");
@@ -60,9 +125,16 @@ export default function TrackingSettings({ settings }: { settings: Settings }) {
     handleSubmit,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<TrackingSettingsValues>({
-    resolver: zodResolver(createTrackingSettingsSchema((key) => t(`errors.${key}`))),
+    resolver: zodResolver(
+      createTrackingSettingsSchema((key, values) => t(`errors.${key}`, values)),
+    ),
     defaultValues: toValues(settings),
   });
+
+  // Older backends don't send the limits; the section is left out then.
+  const hasLandingLimits = LANDING_FIELDS.every(
+    (field) => typeof settings[field] === "number",
+  );
 
   async function onSubmit(values: TrackingSettingsValues) {
     setSaved(false);
@@ -117,51 +189,25 @@ export default function TrackingSettings({ settings }: { settings: Settings }) {
       {saved && <Notice tone="success">{t("saved")}</Notice>}
 
       <fieldset disabled={locked} className="grid min-w-0 gap-4 md:grid-cols-3 disabled:[&_button]:pointer-events-none disabled:[&_button]:opacity-60">
-        <LabeledField
-          id="signalLossTimeoutSec"
+        <NumberField
+          name="signalLossTimeoutSec"
           label={t("signalLossTimeoutSec")}
+          unit={t("secondsUnit")}
+          min={1}
+          required
           error={errors.signalLossTimeoutSec}
-          required
-        >
-          <div className="relative">
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              dir="ltr"
-              className={cn(controlClassName, "pe-12")}
-              {...fieldA11yProps("signalLossTimeoutSec", errors.signalLossTimeoutSec)}
-              {...register("signalLossTimeoutSec", { valueAsNumber: true })}
-            />
-            <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-foreground-2">
-              {t("secondsUnit")}
-            </span>
-          </div>
-        </LabeledField>
+          register={register}
+        />
 
-        <LabeledField
-          id="flightDetectionSpeedKt"
+        <NumberField
+          name="flightDetectionSpeedKt"
           label={t("flightDetectionSpeedKt")}
-          error={errors.flightDetectionSpeedKt}
+          unit={t("knotsUnit")}
+          min={1}
           required
-        >
-          <div className="relative">
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              dir="ltr"
-              className={cn(controlClassName, "pe-12")}
-              {...fieldA11yProps("flightDetectionSpeedKt", errors.flightDetectionSpeedKt)}
-              {...register("flightDetectionSpeedKt", { valueAsNumber: true })}
-            />
-            <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-foreground-2">
-              {t("knotsUnit")}
-            </span>
-          </div>
-        </LabeledField>
+          error={errors.flightDetectionSpeedKt}
+          register={register}
+        />
 
         <Controller
           control={control}
@@ -213,6 +259,41 @@ export default function TrackingSettings({ settings }: { settings: Settings }) {
           )}
         />
       </fieldset>
+
+      {hasLandingLimits && (
+        <fieldset
+          disabled={locked}
+          className="min-w-0 space-y-3 border-t border-border pt-4"
+        >
+          <div className="space-y-1">
+            <legend className="text-sm font-semibold text-foreground">
+              {t("landingTitle")}
+            </legend>
+            <p className="text-xs text-foreground-2">
+              {t("landingDescription")}
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {LANDING_FIELDS.map((name) => {
+              const { min, max, unit } = LANDING_LIMITS[name];
+              return (
+                <NumberField
+                  key={name}
+                  name={name}
+                  label={t(name)}
+                  unit={t(UNIT_KEYS[unit])}
+                  min={min}
+                  max={max}
+                  step="any"
+                  required
+                  error={errors[name]}
+                  register={register}
+                />
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
 
       <dl className="grid gap-2 border-t border-border pt-4 sm:grid-cols-2">
         {readOnly.map((item) => (

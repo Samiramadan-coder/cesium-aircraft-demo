@@ -4,7 +4,7 @@ export type AppNotification = {
   id: string;
   kind: "alert" | "notice";
   severity: AlertSeverity;
-  /** Already localized by the API (currently English only). */
+  /** Written by the API in the user's saved language (preferences.locale). */
   message: string;
   aircraftId: string | null;
   /** Set when `kind` is "alert". */

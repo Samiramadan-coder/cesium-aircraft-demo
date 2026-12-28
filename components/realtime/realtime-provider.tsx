@@ -148,7 +148,7 @@ export function RealtimeProvider({
   userId,
   children,
 }: {
-  userId: number;
+  userId: string;
   children: React.ReactNode;
 }) {
   const { items, dispatch } = useNotifications();

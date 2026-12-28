@@ -67,7 +67,7 @@ export function AppHeader({
         <WeatherBadge weather={weather} />
 
         <NotificationsMenu />
-        <LocaleSwitcher iconOnly />
+        <LocaleSwitcher iconOnly persist />
         <UserMenu user={user} />
       </div>
     </header>

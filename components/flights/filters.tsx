@@ -10,7 +10,6 @@ import {
   AIRCRAFT_TYPES,
   COMPLIANCE_FILTERS,
   FLIGHT_RANGES,
-  FLIGHT_TYPES,
   flightsSearchParams,
 } from "@/lib/search-params/flights";
 import {
@@ -19,6 +18,7 @@ import {
 } from "@/components/engine-flight-hours/filters";
 import { useFlightType } from "@/components/engine-flight-hours/shared";
 import { Input } from "@/components/ui/input";
+import { FLIGHT_TYPES } from "@/types/flights";
 import type { TrackedAircraft, TrackedPilot } from "@/types/tracking";
 
 const ALL = "all";
@@ -29,10 +29,6 @@ const COMPLIANCE_LABELS = {
   warning: "warnings",
   violation: "violation",
 } as const satisfies Record<(typeof COMPLIANCE_FILTERS)[number], string>;
-
-// `EngineHours.details.flightTypes` uses `trialFlight` for `trial`.
-const flightTypeKey = (value: string) =>
-  value === "trial" ? "trialFlight" : value;
 
 /** The `GET /v1/tracking/flights` filters, kept in the URL. */
 export default function Filters({
@@ -179,7 +175,7 @@ export default function Filters({
           t("allFlightTypes"),
           FLIGHT_TYPES.map((value) => ({
             value,
-            label: flightType(flightTypeKey(value)),
+            label: flightType(value),
           })),
         )}
         value={params.flightType ?? ALL}
