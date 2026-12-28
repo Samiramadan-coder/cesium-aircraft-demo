@@ -11,7 +11,9 @@ export type TrackerErrorKey =
   | "apnRequired"
   | "powerSourceRequired"
   | "engineInputRequired"
-  | "installedByRequired";
+  | "installedByRequired"
+  | "voltageInvalid"
+  | "delayInvalid";
 
 /** Takes a translator for `Trackers.addDialog.errors`. */
 export function createTrackerSchema(t: (key: TrackerErrorKey) => string) {
@@ -33,6 +35,14 @@ export function createTrackerSchema(t: (key: TrackerErrorKey) => string) {
     powerSource: z.string().min(1, t("powerSourceRequired")),
     engineInput: z.string().min(1, t("engineInputRequired")),
     installedBy: z.string().trim().min(1, t("installedByRequired")),
+    // Used with the voltage-based engine inputs only (ET-20)
+    engineVoltageThreshold: z
+      .number({ error: t("voltageInvalid") })
+      .positive(t("voltageInvalid")),
+    engineOffDelaySec: z
+      .number({ error: t("delayInvalid") })
+      .int(t("delayInvalid"))
+      .min(0, t("delayInvalid")),
     registerInTraccar: z.boolean(),
   });
 }

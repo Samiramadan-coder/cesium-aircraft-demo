@@ -7,6 +7,7 @@ import type {
   FirmwareCheck,
   FirmwareVersionPayload,
   HealthPoint,
+  TrackerCommand,
   TrackerDetails,
   TrackerLinkPayload,
   TrackerPayload,
@@ -81,21 +82,54 @@ export async function unlinkTracker(
   return mutate(() => api.post<unknown>(trackerPath(trackerId, "/unlink"), {}));
 }
 
+// Device commands answer asynchronously: the POST returns the command
+// pending, and its status is polled until the device replies. One request
+// at a time, a few seconds apart, so a waiting dialog stays light.
+const COMMAND_POLL_MS = 2_500;
+const COMMAND_TIMEOUT_MS = 30_000;
+
+/** Sends a command and waits for the device (still pending after the timeout). */
+async function runCommand(
+  trackerId: string,
+  suffix: string,
+): Promise<TrackerCommand> {
+  let command = await api.post<TrackerCommand>(trackerPath(trackerId, suffix), {});
+  const deadline = Date.now() + COMMAND_TIMEOUT_MS;
+  while (command.status === "pending" && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, COMMAND_POLL_MS));
+    command = await api.get<TrackerCommand>(
+      trackerPath(
+        trackerId,
+        `/commands/${encodeURIComponent(command.id)}`,
+      ),
+    );
+  }
+  return command;
+}
+
 /** Doesn't change any stored data, so the page isn't refreshed. */
 export async function sendTestPing(
   trackerId: string,
-): Promise<ActionResult<unknown>> {
-  return runAction(() =>
-    api.post<unknown>(trackerPath(trackerId, "/test-ping"), {}),
-  );
+): Promise<ActionResult<TrackerCommand>> {
+  return runAction(() => runCommand(trackerId, "/test-ping"));
 }
 
+/**
+ * Asks the device for its version; once it replies the backend stores it,
+ * so the tracker is read again for the installed and latest versions.
+ */
 export async function checkFirmware(
   trackerId: string,
 ): Promise<ActionResult<FirmwareCheck>> {
-  return mutate(() =>
-    api.post<FirmwareCheck>(trackerPath(trackerId, "/firmware/check"), {}),
-  );
+  return mutate(async () => {
+    const command = await runCommand(trackerId, "/firmware/check");
+    const tracker = await api.get<TrackerDetails>(trackerPath(trackerId));
+    return {
+      command,
+      currentVersion: tracker.firmware,
+      latestVersion: tracker.firmwareLatest,
+    };
+  });
 }
 
 // Firmware versions

@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import {
+  useForm,
+  useWatch,
+  type FieldError,
+  type UseFormRegisterReturn,
+} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cn } from "cn";
 import { addTracker, getTracker, updateTracker } from "@/lib/actions/trackers";
@@ -38,7 +43,10 @@ import {
   toItems,
 } from "@/components/form/form-controls";
 import {
+  DEFAULT_ENGINE_OFF_DELAY_SEC,
+  DEFAULT_ENGINE_VOLTAGE_THRESHOLD,
   ENGINE_INPUTS,
+  VOLTAGE_ENGINE_INPUTS,
   POWER_SOURCES,
   SIM_CARRIERS,
   TRACKER_MODELS,
@@ -56,6 +64,8 @@ const FIELDS = [
   "apn",
   "powerSource",
   "engineInput",
+  "engineVoltageThreshold",
+  "engineOffDelaySec",
   "installedBy",
   "registerInTraccar",
 ] as const satisfies readonly (keyof TrackerValues)[];
@@ -69,6 +79,8 @@ const DEFAULT_VALUES: TrackerValues = {
   apn: SIM_CARRIERS[0].apn,
   powerSource: POWER_SOURCES[0],
   engineInput: ENGINE_INPUTS[0],
+  engineVoltageThreshold: DEFAULT_ENGINE_VOLTAGE_THRESHOLD,
+  engineOffDelaySec: DEFAULT_ENGINE_OFF_DELAY_SEC,
   installedBy: "",
   registerInTraccar: true,
 };
@@ -84,6 +96,10 @@ function toValues(details: TrackerDetails): TrackerValues {
     apn: details.apn ?? "",
     powerSource: details.powerSource || DEFAULT_VALUES.powerSource,
     engineInput: details.engineInput || DEFAULT_VALUES.engineInput,
+    engineVoltageThreshold:
+      details.engineVoltageThreshold ?? DEFAULT_VALUES.engineVoltageThreshold,
+    engineOffDelaySec:
+      details.engineOffDelaySec ?? DEFAULT_VALUES.engineOffDelaySec,
     installedBy: details.installedBy || DEFAULT_VALUES.installedBy,
     // Only applies when adding; never sent on edit.
     registerInTraccar: false,
@@ -153,10 +169,12 @@ export default function TrackerForm({
 
   // A saved tracker may use a value that isn't in the list (e.g. an older
   // model name); keep it selectable so editing doesn't silently change it.
-  const [currentModel, currentInstaller] = useWatch({
+  const [currentModel, currentInstaller, currentEngineInput] = useWatch({
     control,
-    name: ["model", "installedBy"],
+    name: ["model", "installedBy", "engineInput"],
   });
+  // The voltage and off-delay only apply to the voltage-based inputs.
+  const usesVoltage = VOLTAGE_ENGINE_INPUTS.includes(currentEngineInput);
   const modelItems = withCurrent(models, currentModel);
   const engineerItems = withCurrent(engineers, currentInstaller);
   const simItems = toItems(SIM_CARRIERS.map((item) => item.value));
@@ -164,10 +182,9 @@ export default function TrackerForm({
     value,
     label: powerLabel(value),
   }));
-  const engineItems = ENGINE_INPUTS.map((value) => ({
-    value,
-    label: engineLabel(value),
-  }));
+  const engineItems = withCurrent(ENGINE_INPUTS, currentEngineInput).map(
+    (item) => ({ ...item, label: engineLabel(item.value) }),
+  );
 
   function setOpen(next: boolean) {
     // Adding starts from the defaults every time.
@@ -191,11 +208,14 @@ export default function TrackerForm({
   }
 
   async function onSubmit(values: TrackerValues) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { registerInTraccar, ...changes } = values;
+    const { registerInTraccar, ...rest } = values;
+    // Leave the voltage settings out unless the engine is judged by voltage.
+    const changes = usesVoltage
+      ? rest
+      : { ...rest, engineVoltageThreshold: undefined, engineOffDelaySec: undefined };
     const result = trackerId
       ? await updateTracker(trackerId, changes)
-      : await addTracker(values);
+      : await addTracker({ ...changes, registerInTraccar });
 
     if (result.ok) setOpen(false);
     else applyServerErrors(result, FIELDS, setError);
@@ -329,6 +349,25 @@ export default function TrackerForm({
                   items={engineItems}
                 />
 
+                {usesVoltage && (
+                  <>
+                    <UnitInput
+                      label={t("engineVoltageThreshold")}
+                      unit={t("voltsUnit")}
+                      step={0.1}
+                      error={errors.engineVoltageThreshold}
+                      {...register("engineVoltageThreshold", { valueAsNumber: true })}
+                    />
+                    <UnitInput
+                      label={t("engineOffDelaySec")}
+                      unit={t("secondsUnit")}
+                      step={1}
+                      error={errors.engineOffDelaySec}
+                      {...register("engineOffDelaySec", { valueAsNumber: true })}
+                    />
+                  </>
+                )}
+
                 <FormSelect
                   control={control}
                   name="installedBy"
@@ -372,6 +411,40 @@ export default function TrackerForm({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A number input with its unit inside, e.g. "12.6 V". */
+function UnitInput({
+  label,
+  unit,
+  error,
+  step,
+  ...field
+}: UseFormRegisterReturn & {
+  label: string;
+  unit: string;
+  step: number;
+  error?: FieldError;
+}) {
+  return (
+    <LabeledField id={field.name} label={label} error={error} required>
+      <div className="relative">
+        <Input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step={step}
+          dir="ltr"
+          className={cn(controlClassName, "pe-14")}
+          {...fieldA11yProps(field.name, error)}
+          {...field}
+        />
+        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-foreground-2">
+          {unit}
+        </span>
+      </div>
+    </LabeledField>
   );
 }
 

@@ -9,4 +9,19 @@ export const SIM_CARRIERS = [
 
 // Match the keys in `Trackers.options.powerSources` / `engineInputs`.
 export const POWER_SOURCES = ["internal", "aircraft"] as const;
-export const ENGINE_INPUTS = ["motion", "ignition"] as const;
+export const ENGINE_INPUTS = [
+  "motion",
+  "ignition",
+  "voltage",
+  "voltageOrAirborne",
+] as const;
+
+/** Engine inputs that judge the engine by the power voltage (ET-20). */
+export const VOLTAGE_ENGINE_INPUTS: readonly string[] = [
+  "voltage",
+  "voltageOrAirborne",
+];
+
+/** The API's defaults for the voltage-based engine detection. */
+export const DEFAULT_ENGINE_VOLTAGE_THRESHOLD = 12.6;
+export const DEFAULT_ENGINE_OFF_DELAY_SEC = 300;

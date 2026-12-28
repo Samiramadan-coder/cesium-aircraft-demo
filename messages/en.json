@@ -500,6 +500,10 @@
       "apn": "APN",
       "powerSource": "Power source",
       "engineInput": "Engine detection",
+      "engineVoltageThreshold": "Engine-on voltage",
+      "engineOffDelaySec": "Engine-off delay",
+      "voltsUnit": "V",
+      "secondsUnit": "sec",
       "installedBy": "Installed by",
       "registerInTraccar": "Register in Traccar",
       "registerInTraccarHint": "Also create the device on the Traccar server so it starts reporting positions.",
@@ -515,7 +519,9 @@
         "apnRequired": "Enter the APN",
         "powerSourceRequired": "Choose a power source",
         "engineInputRequired": "Choose how the engine is detected",
-        "installedByRequired": "Choose who installed it"
+        "installedByRequired": "Choose who installed it",
+        "voltageInvalid": "Enter a voltage above 0",
+        "delayInvalid": "Enter whole seconds, 0 or more"
       },
       "editTitle": "Edit device",
       "editDescription": "Update this tracker's details.",
@@ -600,16 +606,21 @@
     },
     "pingDialog": {
       "title": "Test ping",
-      "sending": "Sending a test ping to the device…",
-      "sent": "Ping sent. The device should report back shortly."
+      "sending": "Sending a test ping and waiting for the device…",
+      "responded": "The device responded in {rtt} ms.",
+      "noReply": "No reply yet. The device may be offline or out of coverage.",
+      "failed": "The ping couldn't be sent to the device."
     },
     "firmwareDialog": {
       "title": "Firmware check",
       "current": "Installed version",
       "latest": "Latest version",
-      "checking": "Checking for updates…",
+      "checking": "Asking the device for its firmware version…",
       "upToDate": "Firmware is up to date.",
-      "updateAvailable": "Update available: {version}"
+      "updateAvailable": "Update available: {version}",
+      "noReply": "No reply yet. The device may be offline or out of coverage.",
+      "failed": "The check couldn't be sent to the device.",
+      "noLatest": "No latest version is set for this model."
     },
     "linkDialog": {
       "title": "Link to aircraft",
@@ -661,7 +672,9 @@
       },
       "engineInputs": {
         "motion": "Motion sensor",
-        "ignition": "Ignition wire"
+        "ignition": "Ignition wire",
+        "voltage": "Power voltage",
+        "voltageOrAirborne": "Voltage, speed or altitude"
       }
     },
     "filters": {

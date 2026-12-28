@@ -500,6 +500,10 @@
       "apn": "APN",
       "powerSource": "مصدر الطاقة",
       "engineInput": "اكتشاف تشغيل المحرك",
+      "engineVoltageThreshold": "جهد تشغيل المحرك",
+      "engineOffDelaySec": "مهلة إيقاف المحرك",
+      "voltsUnit": "فولت",
+      "secondsUnit": "ث",
       "installedBy": "تم التركيب بواسطة",
       "registerInTraccar": "التسجيل في Traccar",
       "registerInTraccarHint": "إنشاء الجهاز أيضًا على خادم Traccar ليبدأ في إرسال المواقع.",
@@ -515,7 +519,9 @@
         "apnRequired": "أدخل الـ APN",
         "powerSourceRequired": "اختر مصدر الطاقة",
         "engineInputRequired": "اختر طريقة اكتشاف تشغيل المحرك",
-        "installedByRequired": "اختر من قام بالتركيب"
+        "installedByRequired": "اختر من قام بالتركيب",
+        "voltageInvalid": "أدخل جهدًا أكبر من 0",
+        "delayInvalid": "أدخل ثوانيَ صحيحة، 0 أو أكثر"
       },
       "editTitle": "تعديل الجهاز",
       "editDescription": "حدّث بيانات جهاز التتبع.",
@@ -600,16 +606,21 @@
     },
     "pingDialog": {
       "title": "اختبار الاتصال",
-      "sending": "جارٍ إرسال اختبار اتصال إلى الجهاز…",
-      "sent": "تم إرسال الاختبار. من المفترض أن يرد الجهاز خلال لحظات."
+      "sending": "جارٍ إرسال اختبار الاتصال وانتظار رد الجهاز…",
+      "responded": "ردّ الجهاز خلال {rtt} مللي ثانية.",
+      "noReply": "لا يوجد رد بعد. قد يكون الجهاز غير متصل أو خارج التغطية.",
+      "failed": "تعذر إرسال اختبار الاتصال إلى الجهاز."
     },
     "firmwareDialog": {
       "title": "فحص البرنامج الثابت",
       "current": "الإصدار المثبّت",
       "latest": "أحدث إصدار",
-      "checking": "جارٍ البحث عن تحديثات…",
+      "checking": "جارٍ سؤال الجهاز عن إصدار البرنامج الثابت…",
       "upToDate": "البرنامج الثابت محدّث.",
-      "updateAvailable": "يتوفر تحديث: {version}"
+      "updateAvailable": "يتوفر تحديث: {version}",
+      "noReply": "لا يوجد رد بعد. قد يكون الجهاز غير متصل أو خارج التغطية.",
+      "failed": "تعذر إرسال الفحص إلى الجهاز.",
+      "noLatest": "لم يُحدَّد أحدث إصدار لهذا الطراز."
     },
     "linkDialog": {
       "title": "ربط بطائرة",
@@ -661,7 +672,9 @@
       },
       "engineInputs": {
         "motion": "حساس الحركة",
-        "ignition": "سلك الإشعال"
+        "ignition": "سلك الإشعال",
+        "voltage": "جهد الكهرباء",
+        "voltageOrAirborne": "الجهد أو السرعة أو الارتفاع"
       }
     },
     "filters": {
