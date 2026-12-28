@@ -919,7 +919,7 @@
         "emailRequired": "أدخل البريد الإلكتروني",
         "emailInvalid": "أدخل بريداً إلكترونياً صحيحاً",
         "passwordRequired": "أدخل كلمة المرور",
-        "passwordTooShort": "يجب ألا تقل كلمة المرور عن 8 أحرف"
+        "passwordTooShort": "يجب ألا تقل كلمة المرور عن 10 أحرف"
       }
     }
   },

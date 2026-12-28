@@ -9,7 +9,8 @@ export const STAFF_ROLES = [
 
 export const STAFF_LOCALES = ["ar", "en"] as const;
 
-const PASSWORD_MIN = 8;
+// The API refuses shorter ones (POST /v1/users)
+const PASSWORD_MIN = 10;
 
 export type StaffErrorKey =
   | "nameRequired"

@@ -919,7 +919,7 @@
         "emailRequired": "Enter the email",
         "emailInvalid": "Enter a valid email",
         "passwordRequired": "Enter a password",
-        "passwordTooShort": "Password must be at least 8 characters"
+        "passwordTooShort": "Password must be at least 10 characters"
       }
     }
   },
