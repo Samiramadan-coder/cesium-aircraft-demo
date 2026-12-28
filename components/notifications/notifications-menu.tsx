@@ -75,7 +75,7 @@ export function NotificationsMenu() {
                 {t("noNotifications")}
               </p>
             ) : (
-              <ul className="min-h-0 flex-1 overflow-y-auto p-1">
+              <ul className="min-h-0 flex-1 overflow-y-auto rtl:[direction:ltr] rtl:*:[direction:rtl] p-1">
                 {items.map((item) => (
                   <li key={item.id}>
                     <NotificationRow item={item} />
