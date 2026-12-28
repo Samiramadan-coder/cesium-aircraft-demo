@@ -7,7 +7,6 @@
 
 export const KNOTS_TO_MPS = 0.514444;
 export const FPM_TO_MPS = 0.00508;
-const FEET_PER_METER = 3.28084;
 const GRAVITY = 9.81;
 
 /**
@@ -292,6 +291,3 @@ export function curveSpeedMps(
   }
   return Math.min(reported, (coveredM / dtS) * 1.5 + 1);
 }
-
-/** Feet to meters and back, for heights above ground. */
-export const feetToMeters = (feet: number) => feet / FEET_PER_METER;

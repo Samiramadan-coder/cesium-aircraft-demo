@@ -106,7 +106,7 @@ export type FlightType = (typeof FLIGHT_TYPES)[number];
 /** Body of `PATCH /v1/tracking/flights/{flight}`; null pilotId unconfirms the pilot. */
 export type CorrectFlightPayload = {
   pilotId?: string | null;
-  flightType?: string;
+  flightType?: FlightType;
   bookingRef?: string | null;
 };
 

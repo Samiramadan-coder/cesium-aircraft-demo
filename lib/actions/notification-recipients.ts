@@ -9,7 +9,7 @@ export async function addNotificationRecipient(
   payload: NotificationRecipientPayload,
 ): Promise<ActionResult<unknown>> {
   return runMutation(
-    "/[locale]/(main)/administration/alert-recepient",
+    "/[locale]/(main)/administration/alert-recipients",
     "page",
     () => api.post<unknown>("/v1/notification-recipients", payload),
   );

@@ -3,14 +3,6 @@
     "title": "Aircraft Tracking Demo",
     "description": "Live 3D aircraft tracking with flight zones, built on Cesium and Next.js."
   },
-  "HomePage": {
-    "nextLogoAlt": "Next.js logo",
-    "vercelLogoAlt": "Vercel logomark",
-    "title": "To get started, edit the <code>page.tsx</code> file.",
-    "intro": "Looking for a starting point or more instructions? Head over to <templates>Templates</templates> or the <learn>Learning</learn> center.",
-    "deploy": "Deploy Now",
-    "docs": "Documentation"
-  },
   "AircraftDemo": {
     "loadingGlobe": "Loading 3D globe…",
     "mapKeyMissing": "Neither {googleVariable} nor {ionVariable} is set — terrain, buildings and imagery may not load. Add one to {file} and restart.",
@@ -265,30 +257,6 @@
       "title": "You don't have access to this page",
       "description": "Your role doesn't allow it. Ask an administrator if you need access.",
       "back": "Back to live map"
-    }
-  },
-  "Pages": {
-    "comingSoon": "Coming soon",
-    "flights": {
-      "description": "Past flights with their routes, durations and replay will appear here."
-    },
-    "zones": {
-      "description": "The flight zones around the airport and their altitude limits will appear here."
-    },
-    "alerts": {
-      "description": "Zone violations, lost signals and other flight alerts will appear here."
-    },
-    "trackers": {
-      "description": "The tracking devices installed on each aircraft and their status will appear here."
-    },
-    "engineHours": {
-      "description": "Engine and flight hours per aircraft, for maintenance planning, will appear here."
-    },
-    "profile": {
-      "description": "Your account details and preferences will appear here."
-    },
-    "administration": {
-      "description": "Club staff, their roles and permissions will appear here."
     }
   },
   "Common": {

@@ -15,7 +15,7 @@ export default async function Layout({
   const t = await getTranslations("Administration.pages");
   const pages = [
     { href: "/administration", label: t("staff") },
-    { href: "/administration/alert-recepient", label: t("alertRecipients") },
+    { href: "/administration/alert-recipients", label: t("alertRecipients") },
   ];
 
   return (

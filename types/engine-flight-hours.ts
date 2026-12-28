@@ -67,7 +67,7 @@ export type UtilizationDay = {
   flightHours: number;
 };
 
-// TODO: "warnings" comes from the design; only the other two seen from the API so far.
+/** A flight's compliance, as the API reports it. */
 export type Compliance = "compliant" | "warnings" | "violation";
 
 export type FlightLogEntry = {
