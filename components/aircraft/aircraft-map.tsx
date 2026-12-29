@@ -763,7 +763,9 @@ function createAircraftScene(
       minimumPixelSize: settings.minimumPixelSize,
       maximumScale: settings.maximumScale,
       heightReference: groundReference(track),
-      shadows: Cesium.ShadowMode.ENABLED,
+      // Casts its shadow on the ground but does not receive shadows: on its
+      // own surfaces they showed as a grainy speckle that made it look pale.
+      shadows: Cesium.ShadowMode.CAST_ONLY,
       // Signal lost in the air: a light ghost at the last known position.
       color: new Cesium.CallbackProperty(
         () => (isGhost(track) ? ghostColor : Cesium.Color.WHITE),
