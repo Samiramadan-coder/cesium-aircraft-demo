@@ -590,7 +590,8 @@ function createReplayScene(
     ),
     model: {
       uri: DEFAULT_AIRCRAFT_MODEL_URL,
-      shadows: Cesium.ShadowMode.ENABLED,
+      // Casts its shadow but does not receive any (see aircraft-map.tsx).
+      shadows: Cesium.ShadowMode.CAST_ONLY,
       minimumPixelSize: settings.minimumPixelSize,
       maximumScale: settings.maximumScale,
       scale: settings.scale,

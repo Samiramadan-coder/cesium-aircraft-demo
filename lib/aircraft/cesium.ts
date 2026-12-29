@@ -119,6 +119,42 @@ export function createViewer(
   // scene is not blurry on scaled (HiDPI) displays.
   viewer.useBrowserRecommendedResolution = false;
 
+  // The photos looked washed out: Cesium's distance fog paints a pale haze
+  // over them toward the horizon. Keep the fog for its culling (fewer
+  // distant tiles to load) but stop drawing it, and give the colors a
+  // little depth.
+  viewer.scene.fog.renderable = false;
+  viewer.scene.postProcessStages.add(createColorGrade(Cesium));
+
   addBaseScene(Cesium, viewer, googleMapsApiKey);
   return viewer;
+}
+
+/** Colour depth applied to the whole map, tuned on the Google photos. */
+const COLOR_GRADE = {
+  /** Above 1 darkens the mid and bright tones, so pale ground gains depth. */
+  gamma: 1.18,
+  /** Above 1 makes the colours stronger. */
+  saturation: 1.15,
+};
+
+function createColorGrade(Cesium: Cesium) {
+  return new Cesium.PostProcessStage({
+    name: "color-grade",
+    fragmentShader: `
+      uniform sampler2D colorTexture;
+      uniform float gamma;
+      uniform float saturation;
+      in vec2 v_textureCoordinates;
+
+      void main() {
+        vec4 color = texture(colorTexture, v_textureCoordinates);
+        vec3 rgb = pow(max(color.rgb, vec3(0.0)), vec3(gamma));
+        float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+        rgb = mix(vec3(luma), rgb, saturation);
+        out_FragColor = vec4(clamp(rgb, 0.0, 1.0), color.a);
+      }
+    `,
+    uniforms: COLOR_GRADE,
+  });
 }
