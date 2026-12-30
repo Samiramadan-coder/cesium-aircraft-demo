@@ -56,11 +56,12 @@ export type Tracker = {
   distanceTriggerM: number | null;
 };
 
-// TODO: the API has only returned an empty list so far; shape is guessed.
+// Seen in real data: { id: "848", timestamp: 1798553137920, type: "disconnected" }.
 export type ConnectionEvent = {
+  id: string;
   type: "connected" | "disconnected";
-  /** Epoch ms or a date string */
-  time: number | string;
+  /** Epoch ms. */
+  timestamp: number;
 };
 
 // GET /v1/tracking/trackers/{tracker}
