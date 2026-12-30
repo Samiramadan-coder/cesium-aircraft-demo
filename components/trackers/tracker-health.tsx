@@ -109,7 +109,7 @@ function ConnectionEvents({ events }: { events: ConnectionEvent[] }) {
   const format = useFormatter();
 
   const rows = events
-    .map((event) => ({ ...event, date: toDate(event.time) }))
+    .map((event) => ({ ...event, date: toDate(event.timestamp) }))
     .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
 
   return (
@@ -119,8 +119,8 @@ function ConnectionEvents({ events }: { events: ConnectionEvent[] }) {
         <Panel className="text-sm text-muted">{t("noEvents")}</Panel>
       ) : (
         <ul className="space-y-2">
-          {rows.map((event, index) => (
-            <li key={`${event.type}-${String(event.time)}-${index}`}>
+          {rows.map((event) => (
+            <li key={event.id}>
               <Panel className="flex items-center justify-between gap-4 text-sm">
                 <span
                   className={cn(
