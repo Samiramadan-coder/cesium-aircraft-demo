@@ -33,6 +33,12 @@ export const GROUND_MAX_AGL_FT = 15;
  * ground (1 m steps), below the height reached a second after lift-off.
  */
 export const GROUND_ROLL_MAX_AGL_FT = 8;
+/**
+ * Standing still with the backend saying "on the ground" is on the ground
+ * at any height: a parked aircraft's GPS altitude drifts (15 ft above the
+ * aerodrome was seen), and a plane cannot fly at walking pace.
+ */
+export const STATIONARY_MAX_SPEED_KT = 5;
 /** A change of ground state must last this long to count (data time). */
 export const GROUND_STATE_HOLD_MS = 1_000;
 
@@ -95,7 +101,7 @@ export function createGroundStateFilter() {
     speedKt: number;
     /** Height above the aerodrome; undefined when unknown. */
     heightAglFt: number | null | undefined;
-    /** The backend status; only used when the height is unknown. */
+    /** The backend status: used when the height is unknown or the aircraft stands still. */
     reportedOnGround: boolean;
   }) {
     const slow = input.speedKt < GROUND_MAX_SPEED_KT;
@@ -103,7 +109,9 @@ export function createGroundStateFilter() {
     const raw =
       agl == null
         ? slow && input.reportedOnGround
-        : (slow && agl < GROUND_MAX_AGL_FT) || agl < GROUND_ROLL_MAX_AGL_FT;
+        : (input.speedKt < STATIONARY_MAX_SPEED_KT && input.reportedOnGround) ||
+          (slow && agl < GROUND_MAX_AGL_FT) ||
+          agl < GROUND_ROLL_MAX_AGL_FT;
 
     if (state === undefined || raw === state) {
       state = raw;
