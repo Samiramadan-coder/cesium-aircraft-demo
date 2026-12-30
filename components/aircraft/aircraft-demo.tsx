@@ -46,6 +46,7 @@ import { Button } from "@/components/ui/button";
 import { AircraftControls } from "@/components/aircraft/aircraft-controls";
 import { MapNavControls } from "@/components/aircraft/map-nav-controls";
 import { AircraftInfoPanel } from "@/components/aircraft/aircraft-info-panel";
+import { FullscreenBar } from "@/components/aircraft/fullscreen-bar";
 import { AircraftKpis } from "@/components/aircraft/aircraft-kpis";
 import { AircraftAlerts } from "@/components/aircraft/aircraft-alerts";
 
@@ -516,6 +517,22 @@ export function AircraftDemo({
 
       {/* Phones: controls on top, info panel docked at the bottom (above the
           Cesium credits). Wider screens: panel and controls side by side. */}
+      {fullscreen && (
+        <div className="absolute start-3 top-3 sm:start-4 sm:top-4">
+          <FullscreenBar
+            aircraftList={aircraftList}
+            selectedId={selectedAircraftId}
+            following={cameraMode === "follow"}
+            onFollowAircraft={(id) => {
+              selectAircraft(id);
+              setCameraMode("follow");
+            }}
+            onFollowingChange={(follow) =>
+              setCameraMode(follow ? "follow" : "free")
+            }
+          />
+        </div>
+      )}
       {fullscreen && (
         <div className="absolute end-3 top-3 sm:end-4 sm:top-4">
           <Button

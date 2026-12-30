@@ -11,7 +11,8 @@
       "dataAge": "Data delayed {age}",
       "loading": "Loading 3D map…"
     },
-    "exitFullscreen": "Exit full screen"
+    "exitFullscreen": "Exit full screen",
+    "chooseAircraft": "Choose an aircraft to follow"
   },
   "AircraftControls": {
     "follow": "Follow",
