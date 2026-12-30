@@ -1065,8 +1065,9 @@ function createAircraftScene(
       lastHeading: 0,
       lastReport: undefined,
     };
-    // Navigation lights, strobe and propeller disc while the engine runs
-    // (not on a ghost at its last known position).
+    // Navigation lights, strobe and propeller disc while the engine runs.
+    // Not with old data, like the propeller: the last report can say the
+    // engine runs hours after it stopped (A6-GCC kept its lights on).
     track.removeLights = addModelLights(
       Cesium,
       viewer,
@@ -1077,7 +1078,7 @@ function createAircraftScene(
         scale: track.modelScale ?? track.modelSettings.scale,
       }),
       (time) =>
-        (track.engine.getValue(playbackTime(track, time)) ?? 0) >= 0.5 && !isGhost(track),
+        (track.engine.getValue(playbackTime(track, time)) ?? 0) >= 0.5 && !isStale(track),
     );
     setTrackModel(track, update.modelUrl, update.modelScale);
     return track;
