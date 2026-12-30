@@ -11,7 +11,8 @@
       "dataAge": "البيانات متأخرة {age}",
       "loading": "جارٍ تحميل الخريطة ثلاثية الأبعاد…"
     },
-    "exitFullscreen": "الخروج من ملء الشاشة"
+    "exitFullscreen": "الخروج من ملء الشاشة",
+    "chooseAircraft": "اختر طائرة لتتبّعها"
   },
   "AircraftControls": {
     "follow": "تتبّع",
